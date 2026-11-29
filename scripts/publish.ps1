@@ -27,7 +27,7 @@ try {
         throw "publish output is missing DarkestDungeonModTool.exe"
     }
 
-    Copy-Item README.md, LICENSE, CHANGELOG.md $publish -Force
+    Copy-Item README.md, LICENSE, NOTICE, CHANGELOG.md $publish -Force
     Compress-Archive -Path (Join-Path $publish "*") -DestinationPath $zipPath -Force
 
     $hash = (Get-FileHash $zipPath -Algorithm SHA256).Hash

@@ -246,7 +246,7 @@ A：单文件 exe 未签名，部分杀软会对单文件打包敏感；可从�
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE) · [NOTICE](NOTICE)
 
 ---
 
