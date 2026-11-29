@@ -2,6 +2,8 @@
 
 > 面向《暗黑地牢》（Darkest Dungeon）的**非官方** Mod 列表 / 加载顺序管理器。  
 > 安全编辑 `persist.game.json` 的 DSON 二进制存档，支持分类管理、拖拽排序、预设、备份恢复、全屏与高 DPI。
+>
+> GitHub 仓库：<https://github.com/mokou1207/darkest-dungeon-mod-tool>
 
 ![界面预览](docs/images/preview.png)
 
@@ -143,7 +145,7 @@
 需要 [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)。
 
 ```powershell
-git clone https://github.com/<your-account>/darkest-dungeon-mod-tool.git
+git clone https://github.com/mokou1207/darkest-dungeon-mod-tool.git
 cd darkest-dungeon-mod-tool
 
 dotnet build DarkestDungeonModTool.sln -c Release
