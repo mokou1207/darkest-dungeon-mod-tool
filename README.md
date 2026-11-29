@@ -3,12 +3,17 @@
 > 面向《暗黑地牢》（Darkest Dungeon）的**非官方** Mod 列表 / 加载顺序管理器。  
 > 安全编辑 `persist.game.json` 的 DSON 二进制存档，支持分类管理、拖拽排序、预设、备份恢复、全屏与高 DPI。
 >
+> 本工具基于 Steam 创意工坊作品 **《Darkest Dungeon 存档Mod设置工具》**（作者：Yhank）的使用体验与功能需求改进而来：  
+> <https://steamcommunity.com/sharedfiles/filedetails/?id=3299665711>  
+> v2 是独立重写的开源实现，未包含原工具的代码或二进制文件。
+>
 > GitHub 仓库：<https://github.com/mokou1207/darkest-dungeon-mod-tool>
 
 ![界面预览](docs/images/preview.png)
 
 <p align="center">
   <a href="https://github.com/mokou1207/darkest-dungeon-mod-tool/actions/workflows/build.yml"><img alt="build" src="https://github.com/mokou1207/darkest-dungeon-mod-tool/actions/workflows/build.yml/badge.svg" /></a>
+  <a href="https://www.deepseek.com"><img alt="made with DeepSeek" src="https://img.shields.io/badge/made%20with-DeepSeek-4D6BFE" /></a>
   <img alt=".NET" src="https://img.shields.io/badge/.NET-8.0-512BD4" />
   <img alt="Platform" src="https://img.shields.io/badge/Windows-10%2F11%20x64-0078D4" />
   <img alt="Version" src="https://img.shields.io/badge/version-2.1.4-C9A15B" />
@@ -236,6 +241,16 @@ A：工具按分类从上到下写入；如果是游戏内查看，请确认已�
 A：单文件 exe 未签名，部分杀软会对单文件打包敏感；可从源码自行构建。
 
 ---
+
+## 开发说明
+
+本项目的原版工具逆向分析、v2 架构与界面设计、全部代码实现、测试、文档编写以及 GitHub 发布整理，**全程由 DeepSeek 完成**（DeepSeek 模型 / DeepSeek Harness）。
+
+## 致谢
+
+- 原工具：Steam 创意工坊 **《Darkest Dungeon 存档Mod设置工具》**，作者 **Yhank**  
+  <https://steamcommunity.com/sharedfiles/filedetails/?id=3299665711>
+- v2 为独立重写实现；原工具的作者与社区反馈为本项目提供了需求参考。
 
 ## 免责声明
 
