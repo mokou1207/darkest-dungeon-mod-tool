@@ -3,6 +3,15 @@ Darkest Dungeon Mod Tool (暗黑地牢 Mod 管理器)
 This is an unofficial, community-made mod manager and load-order editor for
 Darkest Dungeon.
 
+The project was inspired by / improved from the Steam Workshop tool
+"Darkest Dungeon 存档Mod设置工具" by Yhank:
+https://steamcommunity.com/sharedfiles/filedetails/?id=3299665711
+Version 2 is an independent reimplementation and does not include code or
+binaries from the original tool.
+
+The original tool analysis, v2 implementation, tests, documentation, and
+GitHub release packaging were completed by DeepSeek.
+
 Darkest Dungeon and all related assets, names, and trademarks are the property
 of Red Hook Studios. This project is not affiliated with, endorsed by, or
 sponsored by Red Hook Studios.
