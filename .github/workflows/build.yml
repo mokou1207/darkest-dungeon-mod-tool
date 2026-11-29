@@ -33,7 +33,7 @@ jobs:
       - name: Publish portable zip
         shell: pwsh
         run: |
-          $version = if ($env:GITHUB_REF -like 'refs/tags/v*') { $env:GITHUB_REF_NAME } else { 'dev' }
+          $version = if ($env:GITHUB_REF -like 'refs/tags/v*') { $env:GITHUB_REF_NAME.TrimStart('v') } else { 'dev' }
           ./scripts/publish.ps1 -Version $version
 
       - name: Upload workflow artifact
