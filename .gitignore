@@ -1,0 +1,34 @@
+# Build output
+bin/
+obj/
+artifacts/
+publish/
+dist/
+
+# IDE
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Runtime data (never commit personal save / mod configs)
+CustomData/
+Logs/
+SaveBak/
+test-saves/
+test-install/
+test-publish/
+analysis/
+tools/
+
+# Archives / local releases
+*.zip
+*.7z
+
+# OS
+Thumbs.db
+desktop.ini
+.DS_Store

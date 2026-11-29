@@ -1,0 +1,26 @@
+<Window x:Class="DarkestDungeonModTool.App.Views.InputDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="输入" Width="430" SizeToContent="Height" ResizeMode="NoResize"
+        ShowInTaskbar="False" WindowStartupLocation="CenterOwner" Background="{DynamicResource BgWindow}">
+    <Border Background="{DynamicResource BgPanel}" Padding="24,22">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <TextBlock x:Name="TitleText" Grid.Row="0" Style="{StaticResource TitleText}" FontSize="18" />
+            <TextBlock x:Name="LabelText" Grid.Row="1" Margin="0,12,0,6"
+                       Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" />
+            <TextBox x:Name="Input" Grid.Row="2"  VerticalContentAlignment="Center" />
+            <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
+                <Button Content="取消" Style="{StaticResource GhostButton}" MinWidth="92"
+                        IsCancel="True" Click="Cancel_Click" />
+                <Button Content="确定" Style="{StaticResource PrimaryButton}" MinWidth="100"
+                        Margin="10,0,0,0" IsDefault="True" Click="Ok_Click" />
+            </StackPanel>
+        </Grid>
+    </Border>
+</Window>

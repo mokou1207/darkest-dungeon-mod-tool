@@ -1,0 +1,29 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>12.0</LangVersion>
+    <AssemblyName>DarkestDungeonModTool</AssemblyName>
+    <RootNamespace>DarkestDungeonModTool.App</RootNamespace>
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
+    <Version>2.1.4</Version>
+    <FileVersion>2.1.4.0</FileVersion>
+    <AssemblyVersion>2.1.4.0</AssemblyVersion>
+    <Product>Darkest Dungeon Mod Tool</Product>
+    <Company>DarkestDungeonModTool</Company>
+    <Description>暗黑地牢 Mod 管理器（v2 重构版）</Description>
+    <SatelliteResourceLanguages>zh-Hans</SatelliteResourceLanguages>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\DarkestDungeonModTool.Core\DarkestDungeonModTool.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Resource Include="Assets\app.ico" />
+    <Resource Include="Assets\default_mod_preview.jpg" />
+  </ItemGroup>
+</Project>

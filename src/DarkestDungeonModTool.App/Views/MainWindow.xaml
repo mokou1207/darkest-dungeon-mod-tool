@@ -1,0 +1,664 @@
+<Window x:Class="DarkestDungeonModTool.App.Views.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:ui="clr-namespace:DarkestDungeonModTool.App.Infrastructure"
+        xmlns:infra="clr-namespace:DarkestDungeonModTool.App.Infrastructure"
+        mc:Ignorable="d"
+        Title="暗黑地牢 Mod 管理器"
+        Width="1320" Height="800" MinWidth="1040" MinHeight="640"
+        WindowStartupLocation="Manual"
+        Icon="pack://application:,,,/Assets/app.ico"
+        Background="{DynamicResource BgWindow}"
+        PreviewKeyDown="Window_PreviewKeyDown">
+
+    <Window.Resources>
+        <!-- 存档 Mod 行 -->
+        <DataTemplate x:Key="ActiveModTemplate">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="30" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Grid.Column="0" Text="{Binding OrderDisplay}" Style="{StaticResource NumberText}"
+                           FontSize="13" VerticalAlignment="Center" ToolTip="Mod 加载顺序（从 1 开始，与分类序号无关）" />
+                <Border Grid.Column="1" Width="42" Height="42" CornerRadius="6" BorderThickness="1"
+                        BorderBrush="{DynamicResource BorderSoft}" ClipToBounds="True">
+                    <Image Source="{Binding Converter={StaticResource ModImageConverter}}"
+                           Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality" />
+                </Border>
+                <StackPanel Grid.Column="2" Margin="10,0,8,0" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                               ToolTip="{Binding ToolTipText}" />
+                    <TextBlock Text="{Binding Subtitle}" Style="{StaticResource CaptionText}"
+                               TextTrimming="CharacterEllipsis" Margin="0,3,0,0" />
+                </StackPanel>
+                <Border Grid.Column="3" Style="{StaticResource Chip}" Padding="7,1" Margin="0,0,6,0"
+                        VerticalAlignment="Center" Background="{DynamicResource DangerSoft}"
+                        BorderBrush="{DynamicResource Danger}"
+                        Visibility="{Binding IsMissing, Converter={StaticResource BoolToVisibilityConverter}}">
+                    <TextBlock Text="缺失" Foreground="{DynamicResource Danger}" Style="{StaticResource CaptionText}" />
+                </Border>
+                <Border Grid.Column="4" Style="{StaticResource Chip}" Padding="7,1" VerticalAlignment="Center"
+                        Background="{DynamicResource BgPanelAlt}">
+                    <TextBlock Text="{Binding SourceLabel}" Style="{StaticResource CaptionText}"
+                               Foreground="{Binding IsSteam, Converter={StaticResource ModSourceBrushConverter}}" />
+                </Border>
+            </Grid>
+        </DataTemplate>
+
+        <!-- 分类标题 -->
+        <DataTemplate x:Key="CategoryHeaderTemplate">
+            <Border Background="{DynamicResource BgPanelAlt}" BorderBrush="{DynamicResource BorderStrong}"
+                    BorderThickness="1" CornerRadius="8" Padding="8,5" Margin="2,5,2,1">
+                <Border.ToolTip>
+                    <ToolTip MaxWidth="440" Padding="12,9">
+                        <TextBlock Text="{Binding HeaderToolTip}" TextWrapping="Wrap" MaxWidth="390"
+                                   LineHeight="19" Foreground="{DynamicResource TextPrimary}" />
+                    </ToolTip>
+                </Border.ToolTip>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Border Grid.Column="0" VerticalAlignment="Center" Margin="0,0,6,0"
+                            Background="{DynamicResource AccentSoft}" BorderBrush="{DynamicResource Accent}"
+                            BorderThickness="1" CornerRadius="4" Padding="5,1"
+                            Visibility="{Binding IsUncategorized, Converter={StaticResource InverseBoolToVisibilityConverter}}"
+                            ToolTip="分类排序序号（决定加载顺序，不是 Mod 的加载序号）">
+                        <TextBlock Text="{Binding OrderLabel}" FontSize="11" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource Accent}" VerticalAlignment="Center" />
+                    </Border>
+                    <Button Grid.Column="1" Style="{StaticResource IconButton}" Width="24" Height="24"
+                            Padding="0" AutomationProperties.Name="展开收起分类" Click="ToggleCategory_Click" ToolTip="展开 / 收起该分类">
+                        <TextBlock Text="{Binding CollapseGlyph}" FontSize="12" VerticalAlignment="Center"
+                                   Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                    </Button>
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="4,0,8,0">
+                        <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold"
+                                   VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                        <Border Style="{StaticResource Chip}" Padding="7,1" Margin="9,0,0,0" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding CountText}" Style="{StaticResource CaptionText}" />
+                        </Border>
+                    </StackPanel>
+                    <StackPanel Grid.Column="4" Orientation="Horizontal">
+                        <Button Style="{StaticResource IconButton}" Width="24" Height="24" Padding="0"
+                                AutomationProperties.Name="分类上移" Click="MoveCategoryUp_Click" ToolTip="分类上移（更早加载）"
+                                Visibility="{Binding IsUncategorized, Converter={StaticResource InverseBoolToVisibilityConverter}}">
+                            <Path Data="{StaticResource IconArrowUp}" Width="11" Height="11" Stretch="Uniform"
+                                  Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                        </Button>
+                        <Button Style="{StaticResource IconButton}" Width="24" Height="24" Padding="0"
+                                AutomationProperties.Name="分类下移" Click="MoveCategoryDown_Click" ToolTip="分类下移（更晚加载）"
+                                Visibility="{Binding IsUncategorized, Converter={StaticResource InverseBoolToVisibilityConverter}}">
+                            <Path Data="{StaticResource IconArrowDown}" Width="11" Height="11" Stretch="Uniform"
+                                  Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                        </Button>
+                        <Button Style="{StaticResource IconButton}" Width="24" Height="24" Padding="0"
+                                AutomationProperties.Name="重命名分类" Click="RenameCategory_Click" ToolTip="重命名分类">
+                            <Path Data="{StaticResource IconEdit}" Width="11" Height="11" Stretch="Uniform"
+                                  Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                        </Button>
+                        <Button Style="{StaticResource IconButton}" Width="24" Height="24" Padding="0"
+                                AutomationProperties.Name="删除分类" Click="DeleteCategory_Click" ToolTip="删除分类（其中的 Mod 会移到“未分类”）"
+                                Visibility="{Binding IsUncategorized, Converter={StaticResource InverseBoolToVisibilityConverter}}">
+                            <Path Data="{StaticResource IconClose}" Width="11" Height="11" Stretch="Uniform"
+                                  Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                        </Button>
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </DataTemplate>
+
+        <infra:ActiveItemTemplateSelector x:Key="ActiveItemTemplateSelector"
+                                          HeaderTemplate="{StaticResource CategoryHeaderTemplate}"
+                                          ModTemplate="{StaticResource ActiveModTemplate}" />
+    </Window.Resources>
+
+    <Window.InputBindings>
+        <KeyBinding Key="F5" Command="{Binding RescanCommand}" />
+    </Window.InputBindings>
+
+    <Grid x:Name="RootGrid">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- ===================== 菜单 ===================== -->
+        <Border Grid.Row="0" Background="{DynamicResource BgPanel}" BorderBrush="{DynamicResource BorderSoft}"
+                BorderThickness="0,0,0,1" Padding="10,2">
+            <Menu>
+                <MenuItem Header="文件">
+                    <MenuItem Header="设置路径…" Command="{Binding SetPathsCommand}" />
+                    <MenuItem Header="重新扫描" Command="{Binding RescanCommand}" InputGestureText="F5" />
+                    <Separator />
+                    <MenuItem Header="打开数据目录" Command="{Binding OpenDataFolderCommand}" />
+                    <MenuItem Header="打开游戏目录" Command="{Binding OpenGameFolderCommand}" />
+                    <Separator />
+                    <MenuItem Header="退出" Click="MenuExit_Click" />
+                </MenuItem>
+                <MenuItem Header="视图">
+                    <MenuItem x:Name="FullscreenMenuItem" Header="全屏 (F11)" Click="ToggleFullscreen_Click" />
+                    <MenuItem Header="最大化 / 还原" Click="ToggleMaximize_Click" />
+                    <MenuItem x:Name="TopmostMenuItem" Header="窗口置顶" Click="ToggleTopmost_Click" />
+                    <Separator />
+                    <MenuItem Header="切换明暗主题" Command="{Binding ToggleThemeCommand}" />
+                </MenuItem>
+                <MenuItem Header="工具">
+                    <MenuItem Header="存档备份管理…" Command="{Binding BackupManagerCommand}" />
+                    <MenuItem Header="立即备份当前存档" Click="BackupNow_Click" />
+                    <Separator />
+                    <MenuItem Header="打开存档目录" Command="{Binding OpenSaveFolderCommand}" />
+                    <MenuItem Header="启动游戏" Command="{Binding LaunchGameCommand}" />
+                </MenuItem>
+                <MenuItem Header="帮助">
+                    <MenuItem Header="使用说明" Command="{Binding HelpCommand}" />
+                    <MenuItem Header="更新日志" Click="ShowChangelog_Click" />
+                    <MenuItem Header="关于…" Command="{Binding AboutCommand}" />
+                </MenuItem>
+            </Menu>
+        </Border>
+
+        <!-- ===================== 标题区 ===================== -->
+        <Grid Grid.Row="1" Margin="18,12,18,6">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <StackPanel Orientation="Horizontal">
+                <Image Source="pack://application:,,,/Assets/app.ico" Width="42" Height="42"
+                       RenderOptions.BitmapScalingMode="HighQuality" />
+                <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="暗黑地牢 Mod 管理器" Style="{StaticResource TitleText}" FontSize="21" />
+                        <Border Style="{StaticResource Chip}" Background="{DynamicResource AccentSoft}"
+                                BorderBrush="{DynamicResource Accent}" Padding="7,1" Margin="9,3,0,0">
+                            <TextBlock Text="{Binding AppVersionText}" Foreground="{DynamicResource Accent}"
+                                       Style="{StaticResource CaptionText}" />
+                        </Border>
+                    </StackPanel>
+                    <TextBlock Text="Darkest Dungeon Mod Tool · 存档 Mod / 预设 / 备份管理"
+                               Style="{StaticResource CaptionText}" Margin="0,3,0,0" />
+                </StackPanel>
+            </StackPanel>
+
+            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="30,0,0,0">
+                <Border Style="{StaticResource Chip}" Padding="10,4">
+                    <StackPanel Orientation="Horizontal">
+                        <Ellipse Width="8" Height="8" VerticalAlignment="Center">
+                            <Ellipse.Style>
+                                <Style TargetType="{x:Type Ellipse}">
+                                    <Setter Property="Fill" Value="{DynamicResource Danger}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsConfigured}" Value="True">
+                                            <Setter Property="Fill" Value="{DynamicResource Success}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Ellipse.Style>
+                        </Ellipse>
+                        <TextBlock Text="{Binding PathStatusText}" Margin="7,0,0,0"
+                                   Foreground="{DynamicResource TextSecondary}" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Chip}" Padding="10,4" Background="{DynamicResource WarningSoft}"
+                        BorderBrush="{DynamicResource Warning}"
+                        Visibility="{Binding IsDirty, Converter={StaticResource BoolToVisibilityConverter}}">
+                    <TextBlock Text="{Binding DirtyText}" Foreground="{DynamicResource Warning}" />
+                </Border>
+                <Border Style="{StaticResource Chip}" Padding="10,4" Background="{DynamicResource DangerSoft}"
+                        BorderBrush="{DynamicResource Danger}"
+                        Visibility="{Binding MissingModCount, Converter={StaticResource CountToVisibilityConverter}}">
+                    <TextBlock Text="{Binding MissingModCount, StringFormat=缺失 Mod：{0}}" Foreground="{DynamicResource Danger}" />
+                </Border>
+            </StackPanel>
+
+            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button Style="{StaticResource IconButton}" AutomationProperties.Name="切换主题" Command="{Binding ToggleThemeCommand}"
+                        ToolTip="{Binding ThemeLabel}">
+                    <Path Data="{StaticResource IconMoon}" Width="17" Height="17" Stretch="Uniform"
+                          Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                </Button>
+                <Button Style="{StaticResource IconButton}" AutomationProperties.Name="切换全屏" Click="ToggleFullscreen_Click" ToolTip="切换全屏 (F11)">
+                    <Path Data="{StaticResource IconFullscreen}" Width="17" Height="17" Stretch="Uniform"
+                          Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                </Button>
+                <Button Style="{StaticResource IconButton}" AutomationProperties.Name="立即备份" Click="BackupNow_Click" ToolTip="立即备份当前存档">
+                    <Path Data="{StaticResource IconBackup}" Width="17" Height="17" Stretch="Uniform"
+                          Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                </Button>
+                <Button Style="{StaticResource IconButton}" AutomationProperties.Name="关于" Command="{Binding AboutCommand}" ToolTip="关于与使用说明">
+                    <Path Data="{StaticResource IconInfo}" Width="17" Height="17" Stretch="Uniform"
+                          Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                </Button>
+            </StackPanel>
+        </Grid>
+
+        <!-- ===================== 工具栏 ===================== -->
+        <Border Grid.Row="2" Style="{StaticResource Card}" Margin="18,0,18,8" Padding="7,4">
+            <Grid>
+                <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"
+                              CanContentScroll="False" Margin="0,0,150,0">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button Style="{StaticResource GhostButton}" AutomationProperties.Name="设置路径" Command="{Binding SetPathsCommand}" ToolTip="设置存档 / 本地 Mod / 创意工坊路径">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Data="{StaticResource IconGear}" Width="15" Height="15" Stretch="Uniform"
+                                  Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                            <TextBlock Text="设置路径" Margin="7,0,0,0"
+                                       Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource GhostButton}" AutomationProperties.Name="重新扫描" Command="{Binding RescanCommand}" ToolTip="重新扫描存档与 Mod (F5)">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Data="{StaticResource IconRefresh}" Width="15" Height="15" Stretch="Uniform"
+                                  Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                            <TextBlock Text="重新扫描" Margin="7,0,0,0"
+                                       Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                        </StackPanel>
+                    </Button>
+                    <Rectangle Width="1" Height="22" Fill="{DynamicResource BorderSoft}" Margin="8,0" />
+                    <Button Style="{StaticResource GhostButton}" AutomationProperties.Name="保存预设" Command="{Binding SavePresetCommand}" ToolTip="把当前存档 Mod 列表保存为预设">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Data="{StaticResource IconSavePreset}" Width="15" Height="15" Stretch="Uniform"
+                                  Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                            <TextBlock Text="保存预设" Margin="7,0,0,0"
+                                       Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource GhostButton}" AutomationProperties.Name="应用预设" Command="{Binding ManagePresetsCommand}" ToolTip="管理、预览、导入导出预设">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Data="{StaticResource IconApply}" Width="15" Height="15" Stretch="Uniform"
+                                  Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                            <TextBlock Text="应用预设" Margin="7,0,0,0"
+                                       Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                        </StackPanel>
+                    </Button>
+                    <Rectangle Width="1" Height="22" Fill="{DynamicResource BorderSoft}" Margin="8,0" />
+                    <Button Style="{StaticResource GhostButton}" AutomationProperties.Name="清空 Mod" Command="{Binding ClearModsCommand}" ToolTip="清空当前存档 Mod 列表">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Data="{StaticResource IconClear}" Width="15" Height="15" Stretch="Uniform"
+                                  Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                            <TextBlock Text="清空 Mod" Margin="7,0,0,0"
+                                       Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource GhostButton}" AutomationProperties.Name="还原 Mod" Command="{Binding ResetModsCommand}" ToolTip="恢复为存档中记录的 Mod 列表">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Data="{StaticResource IconReset}" Width="15" Height="15" Stretch="Uniform"
+                                  Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                            <TextBlock Text="还原 Mod" Margin="7,0,0,0"
+                                       Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                        </StackPanel>
+                    </Button>
+                    <Rectangle Width="1" Height="22" Fill="{DynamicResource BorderSoft}" Margin="8,0" />
+                    <Button Style="{StaticResource GhostButton}" AutomationProperties.Name="备份管理" Command="{Binding BackupManagerCommand}" ToolTip="存档备份管理">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Data="{StaticResource IconBackup}" Width="15" Height="15" Stretch="Uniform"
+                                  Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                            <TextBlock Text="备份管理" Margin="7,0,0,0"
+                                       Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource GhostButton}" AutomationProperties.Name="启动游戏" Command="{Binding LaunchGameCommand}" ToolTip="通过 Steam 启动暗黑地牢">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Data="{StaticResource IconPlay}" Width="15" Height="15" Stretch="Uniform"
+                                  Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                            <TextBlock Text="启动游戏" Margin="7,0,0,0"
+                                       Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                        </StackPanel>
+                    </Button>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding LastScanText}" Style="{StaticResource CaptionText}"
+                               VerticalAlignment="Center" Margin="0,0,12,0" />
+                    <Button Style="{StaticResource PrimaryButton}" AutomationProperties.Name="保存修改" Command="{Binding ApplyModsCommand}"
+                            Padding="18,9" ToolTip="把当前存档 Mod 列表写入存档（写入前自动备份）">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Data="{StaticResource IconSave}" Width="16" Height="16" Stretch="Uniform"
+                                  Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                            <TextBlock Text="保存修改" Margin="8,0,0,0" FontWeight="SemiBold"
+                                       Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- ===================== DLC 状态 ===================== -->
+        <Border Grid.Row="3" Style="{StaticResource Card}" Margin="18,0,18,8" Padding="10,6">
+            <Grid>
+                <ItemsControl ItemsSource="{Binding DlcStates}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel Orientation="Horizontal" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Style="{StaticResource Chip}" ToolTip="{Binding ToolTip}" Padding="9,3">
+                                <StackPanel Orientation="Horizontal">
+                                    <Ellipse x:Name="StateDot" Width="8" Height="8" VerticalAlignment="Center"
+                                             Fill="{DynamicResource TextMuted}" />
+                                    <TextBlock Text="{Binding Label}" Margin="6,0,0,0"
+                                               Foreground="{DynamicResource TextSecondary}" />
+                                    <TextBlock x:Name="StateLabel" Text="{Binding StateText}" Margin="6,0,0,0"
+                                               Foreground="{DynamicResource TextMuted}" Style="{StaticResource CaptionText}" />
+                                </StackPanel>
+                            </Border>
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding StateKey}" Value="on">
+                                    <Setter TargetName="StateDot" Property="Fill" Value="{DynamicResource Success}" />
+                                    <Setter TargetName="StateLabel" Property="Foreground" Value="{DynamicResource Success}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding StateKey}" Value="off">
+                                    <Setter TargetName="StateDot" Property="Fill" Value="{DynamicResource Danger}" />
+                                    <Setter TargetName="StateLabel" Property="Foreground" Value="{DynamicResource Danger}" />
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Grid>
+        </Border>
+
+        <!-- ===================== 主内容（三栏） ===================== -->
+        <Grid Grid.Row="4" Margin="18,0,18,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="310" MinWidth="250" />
+                <ColumnDefinition Width="8" />
+                <ColumnDefinition Width="*" MinWidth="330" />
+                <ColumnDefinition Width="8" />
+                <ColumnDefinition Width="*" MinWidth="330" />
+            </Grid.ColumnDefinitions>
+
+            <!-- 存档列表 -->
+            <Border Grid.Column="0" Style="{StaticResource Card}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <Grid Grid.Row="0" Margin="14,12,10,5">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="存档" Style="{StaticResource SectionTitle}" FontSize="15" VerticalAlignment="Center" />
+                            <Border Style="{StaticResource Chip}" Padding="7,1" Margin="8,0,0,0" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding SaveFiles.Count, StringFormat={}{0} 个}" Style="{StaticResource CaptionText}" />
+                            </Border>
+                        </StackPanel>
+                        <Button Style="{StaticResource IconButton}" AutomationProperties.Name="重新扫描目录" Width="30" Height="30" HorizontalAlignment="Right"
+                                Command="{Binding RescanCommand}" ToolTip="重新扫描 (F5)">
+                            <Path Data="{StaticResource IconRefresh}" Width="14" Height="14" Stretch="Uniform"
+                                  Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                        </Button>
+                    </Grid>
+                    <ListBox x:Name="SaveList" Grid.Row="1" Margin="6,0,6,6"
+                             ItemsSource="{Binding SaveFiles}"
+                             SelectedItem="{Binding SelectedSave, Mode=TwoWay}"
+                             ItemContainerStyle="{StaticResource SaveListItemStyle}">
+                        <ListBox.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Header="备份此存档" Click="SaveBackup_Click" />
+                                <MenuItem Header="打开存档目录" Click="SaveOpenFolder_Click" />
+                            </ContextMenu>
+                        </ListBox.ContextMenu>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel>
+                                    <Grid>
+                                        <TextBlock Text="{Binding EstateName}" FontSize="15" FontWeight="SemiBold"
+                                                   TextTrimming="CharacterEllipsis" />
+                                        <Border Style="{StaticResource Chip}" HorizontalAlignment="Right"
+                                                Padding="7,1" Background="{DynamicResource BgPanelAlt}">
+                                            <TextBlock Text="{Binding DifficultyLabel}"
+                                                       Foreground="{Binding GameMode, Converter={StaticResource DifficultyBrushConverter}}"
+                                                       Style="{StaticResource CaptionText}" />
+                                        </Border>
+                                    </Grid>
+                                    <TextBlock Text="{Binding ItemSubline}" Style="{StaticResource CaptionText}" Margin="0,5,0,0" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <Border Grid.Row="2" Background="{DynamicResource BgPanelAlt}" CornerRadius="0,0,10,10"
+                            Padding="12,9" BorderBrush="{DynamicResource BorderSoft}" BorderThickness="0,1,0,0">
+                        <StackPanel>
+                            <TextBlock Text="{Binding SelectedSaveTitle}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Text="{Binding SelectedSaveMeta}" Style="{StaticResource CaptionText}" Margin="0,3,0,0" TextWrapping="Wrap" />
+                            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                <Button Content="备份存档" Padding="12,5" Click="BackupNow_Click" />
+                                <Button Content="打开目录" Padding="12,5" Margin="8,0,0,0" Command="{Binding OpenSaveFolderCommand}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </Border>
+
+            <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" />
+
+            <!-- 可选 Mod -->
+            <Border Grid.Column="2" Style="{StaticResource Card}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <Grid Grid.Row="0" Margin="14,10,10,4">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="可选 Mod" Style="{StaticResource SectionTitle}" FontSize="15" />
+                            <Border Style="{StaticResource Chip}" Padding="7,1" Margin="8,0,0,0" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding AvailableModCount}" Style="{StaticResource CaptionText}" />
+                            </Border>
+                        </StackPanel>
+                        <TextBox Grid.Column="1" Width="220"  Margin="12,0,8,0" HorizontalAlignment="Right"
+                                 Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged, Delay=120}"
+                                 ui:InputBox.Placeholder="搜索名称 / ID / 文件夹" />
+                        <Button Grid.Column="2" AutomationProperties.Name="添加所选" Content="添加所选" Padding="12,5" Click="AddSelected_Click"
+                                ToolTip="把列表中选中的 Mod 添加到右侧" />
+                        <Button Grid.Column="3" Style="{StaticResource IconButton}" AutomationProperties.Name="切换排序" Width="30" Height="30" 
+                                Click="SortAvailableBySource_Click" ToolTip="排序：本地优先 / 创意工坊优先 / 名称">
+                            <Path Data="{StaticResource IconDownSmall}" Width="14" Height="14" Stretch="Uniform"
+                                  Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                        </Button>
+                    </Grid>
+                    <ListBox x:Name="AvailableList" Grid.Row="1" Margin="6,0,6,4"
+                             ItemsSource="{Binding AvailableMods}"
+                             SelectedItem="{Binding SelectedAvailableMod, Mode=TwoWay}"
+                             SelectionMode="Extended"
+                             ItemContainerStyle="{StaticResource ModListItemStyle}"
+                             MouseDoubleClick="AvailableList_MouseDoubleClick"
+                             PreviewMouseLeftButtonDown="AvailableList_PreviewMouseLeftButtonDown"
+                             PreviewMouseMove="AvailableList_PreviewMouseMove">
+                        <ListBox.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Header="添加到存档 Mod 列表" Click="AvailableAdd_Click" />
+                                <MenuItem Header="打开 Mod 目录" Click="AvailableOpenFolder_Click" />
+                                <MenuItem Header="在 Steam 中查看" Click="AvailableSteam_Click" />
+                                <Separator />
+                                <MenuItem Header="复制名称 / ID" Click="AvailableCopy_Click" />
+                            </ContextMenu>
+                        </ListBox.ContextMenu>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <Border Width="46" Height="46" CornerRadius="6" BorderThickness="1"
+                                            BorderBrush="{DynamicResource BorderSoft}" ClipToBounds="True">
+                                        <Image Source="{Binding Converter={StaticResource ModImageConverter}}"
+                                               Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality" />
+                                    </Border>
+                                    <StackPanel Grid.Column="1" Margin="10,0,8,0" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding Subline}" Style="{StaticResource CaptionText}"
+                                                   TextTrimming="CharacterEllipsis" Margin="0,3,0,0" />
+                                    </StackPanel>
+                                    <Border Grid.Column="2" Style="{StaticResource Chip}" Padding="7,1" VerticalAlignment="Center"
+                                            Background="{DynamicResource BgPanelAlt}">
+                                        <TextBlock Text="{Binding SourceLabel}" Style="{StaticResource CaptionText}"
+                                                   Foreground="{Binding IsSteam, Converter={StaticResource ModSourceBrushConverter}}" />
+                                    </Border>
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <TextBlock Grid.Row="2" Margin="14,0,14,9" Style="{StaticResource CaptionText}"
+                               Text="双击添加；Ctrl / Shift 多选后点“添加所选”；也可直接拖到右侧列表。" />
+                </Grid>
+            </Border>
+
+            <GridSplitter Grid.Column="3" HorizontalAlignment="Stretch" />
+
+            <!-- 存档 Mod（按分类分组） -->
+            <Border Grid.Column="4" Style="{StaticResource Card}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <Grid Grid.Row="0" Margin="14,10,10,4">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="存档 Mod" Style="{StaticResource SectionTitle}" FontSize="15" />
+                            <Border Style="{StaticResource Chip}" Padding="7,1" Margin="8,0,0,0" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding ActiveModCount}" Style="{StaticResource CaptionText}" />
+                            </Border>
+                            <Border Style="{StaticResource Chip}" Padding="7,1" Margin="6,0,0,0" VerticalAlignment="Center"
+                                    Background="{DynamicResource WarningSoft}" BorderBrush="{DynamicResource Warning}"
+                                    Visibility="{Binding IsDirty, Converter={StaticResource BoolToVisibilityConverter}}">
+                                <TextBlock Text="未保存" Foreground="{DynamicResource Warning}" Style="{StaticResource CaptionText}" />
+                            </Border>
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" Orientation="Horizontal">
+                            <Button Style="{StaticResource IconButton}" AutomationProperties.Name="新建分类" Width="30" Height="30"
+                                    Padding="0" Click="AddCategory_Click" ToolTip="新建自定义分类">
+                                <Path Data="{StaticResource IconAdd}" Width="13" Height="13" Stretch="Uniform"
+                                      Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                            </Button>
+                            <Button Style="{StaticResource IconButton}" AutomationProperties.Name="展开收起全部分类" Width="30" Height="30"
+                                    Padding="0" Click="ToggleAllCategories_Click" ToolTip="展开 / 收起全部分类">
+                                <Path Data="{StaticResource IconArrowDown}" Width="13" Height="13" Stretch="Uniform"
+                                      Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                            </Button>
+                            <Rectangle Width="1" Height="20" Fill="{DynamicResource BorderSoft}" Margin="6,0" />
+                            <Button Style="{StaticResource IconButton}" AutomationProperties.Name="上移" Width="30" Height="30"
+                                    Padding="0" Click="MoveUp_Click" ToolTip="上移选中的 Mod（可跨分类）">
+                                <Path Data="{StaticResource IconArrowUp}" Width="13" Height="13" Stretch="Uniform"
+                                      Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                            </Button>
+                            <Button Style="{StaticResource IconButton}" AutomationProperties.Name="下移" Width="30" Height="30"
+                                    Padding="0" Click="MoveDown_Click" ToolTip="下移选中的 Mod（可跨分类）">
+                                <Path Data="{StaticResource IconArrowDown}" Width="13" Height="13" Stretch="Uniform"
+                                      Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                            </Button>
+                            <Button Style="{StaticResource IconButton}" AutomationProperties.Name="移除所选" Width="30" Height="30"
+                                    Padding="0" Click="RemoveSelected_Click" ToolTip="将选中的 Mod 移出列表">
+                                <Path Data="{StaticResource IconRemove}" Width="13" Height="13" Stretch="Uniform"
+                                      Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+                    <ListBox x:Name="ActiveList" Grid.Row="1" Margin="6,0,6,4"
+                             ItemsSource="{Binding ActiveDisplayItems}"
+                             VirtualizingPanel.VirtualizationMode="Standard"
+                             SelectionMode="Extended"
+                             ItemTemplateSelector="{StaticResource ActiveItemTemplateSelector}"
+                             ItemContainerStyle="{StaticResource ActiveListItemStyle}"
+                             MouseDoubleClick="ActiveList_MouseDoubleClick"
+                             SelectionChanged="ActiveList_SelectionChanged"
+                             ContextMenuOpening="ActiveList_ContextMenuOpening"
+                             AllowDrop="True"
+                             DragOver="ActiveList_DragOver"
+                             DragLeave="ActiveList_DragLeave"
+                             QueryContinueDrag="ActiveList_QueryContinueDrag"
+                             Drop="ActiveList_Drop"
+                             PreviewMouseLeftButtonDown="ActiveList_PreviewMouseLeftButtonDown"
+                             PreviewMouseMove="ActiveList_PreviewMouseMove">
+                        <ListBox.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Header="移动到分类" Tag="MoveToCategory" />
+                                <MenuItem Header="从此分类移除" Click="RemoveSelected_Click" />
+                                <Separator />
+                                <MenuItem Header="上移（可跨分类）" Click="MoveUp_Click" />
+                                <MenuItem Header="下移（可跨分类）" Click="MoveDown_Click" />
+                                <MenuItem Header="移至当前分类顶部" Click="MoveTop_Click" />
+                                <MenuItem Header="移至当前分类底部" Click="MoveBottom_Click" />
+                                <Separator />
+                                <MenuItem Header="打开 Mod 目录" Click="ActiveOpenFolder_Click" />
+                                <MenuItem Header="在 Steam 中查看" Click="ActiveSteam_Click" />
+                                <MenuItem Header="复制名称 / ID" Click="ActiveCopy_Click" />
+                            </ContextMenu>
+                        </ListBox.ContextMenu>
+                    </ListBox>
+                    <TextBlock Grid.Row="2" Margin="14,0,14,9" Style="{StaticResource CaptionText}"
+                               Text="拖拽 Mod 到分类标题可移动分类；分类自上而下即加载顺序，可用分类标题上的 ↑↓ 调整；双击 Mod 移除。" />
+                </Grid>
+            </Border>
+        </Grid>
+
+        <!-- ===================== 状态栏 ===================== -->
+        <Border Grid.Row="5" Background="{DynamicResource BgPanel}" BorderBrush="{DynamicResource BorderSoft}"
+                BorderThickness="0,1,0,0" Padding="16,6" Margin="0,10,0,0">
+            <Grid>
+                <StackPanel Orientation="Horizontal">
+                    <Ellipse Width="7" Height="7" Fill="{DynamicResource Accent}" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding StatusText}" Foreground="{DynamicResource TextSecondary}" Margin="8,0,0,0"
+                               TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <TextBlock Text="{Binding StatusDetail}" Style="{StaticResource CaptionText}" />
+                    <TextBlock Text="F11 全屏" Style="{StaticResource CaptionText}" Margin="18,0,0,0" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- Toast 提示 -->
+        <Border x:Name="ToastBorder" Grid.RowSpan="6" Panel.ZIndex="200"
+                Visibility="Collapsed" Opacity="0"
+                HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,120,0,0"
+                Background="{DynamicResource BgTooltip}" BorderBrush="{DynamicResource Accent}"
+                BorderThickness="1" CornerRadius="10" Padding="20,10" IsHitTestVisible="False">
+            <Border.Effect>
+                <DropShadowEffect BlurRadius="24" ShadowDepth="5" Opacity="0.45" Color="#000000" />
+            </Border.Effect>
+            <StackPanel Orientation="Horizontal">
+                <Path Data="{StaticResource IconCheck}" Width="16" Height="16" Stretch="Uniform"
+                      Fill="{DynamicResource Success}" VerticalAlignment="Center" />
+                <TextBlock x:Name="ToastText" Margin="9,0,0,0" Foreground="{DynamicResource TextPrimary}"
+                           VerticalAlignment="Center" />
+            </StackPanel>
+        </Border>
+    </Grid>
+</Window>

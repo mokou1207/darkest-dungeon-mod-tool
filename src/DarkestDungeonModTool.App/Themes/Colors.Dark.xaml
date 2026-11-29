@@ -1,0 +1,35 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- 深色主题：暗黑地牢 / 烛光与羊皮纸 -->
+    <SolidColorBrush x:Key="BgWindow" Color="#0F0C0A" />
+    <SolidColorBrush x:Key="BgPanel" Color="#171210" />
+    <SolidColorBrush x:Key="BgPanelAlt" Color="#201914" />
+    <SolidColorBrush x:Key="BgCard" Color="#241B16" />
+    <SolidColorBrush x:Key="BgCardHover" Color="#2F231B" />
+    <SolidColorBrush x:Key="BgInput" Color="#120E0C" />
+    <SolidColorBrush x:Key="BgOverlay" Color="#CC0B0908" />
+    <SolidColorBrush x:Key="BgTooltip" Color="#2A211A" />
+    <SolidColorBrush x:Key="BorderSoft" Color="#3A2C22" />
+    <SolidColorBrush x:Key="BorderStrong" Color="#5A4532" />
+    <SolidColorBrush x:Key="TextPrimary" Color="#EFE2CE" />
+    <SolidColorBrush x:Key="TextSecondary" Color="#C0AC92" />
+    <SolidColorBrush x:Key="TextMuted" Color="#8E7C66" />
+    <SolidColorBrush x:Key="TextOnAccent" Color="#1B130C" />
+    <SolidColorBrush x:Key="Accent" Color="#C9A15B" />
+    <SolidColorBrush x:Key="AccentHover" Color="#E3BE7C" />
+    <SolidColorBrush x:Key="AccentPressed" Color="#A98544" />
+    <SolidColorBrush x:Key="AccentSoft" Color="#33C9A15B" />
+    <SolidColorBrush x:Key="Danger" Color="#C0554B" />
+    <SolidColorBrush x:Key="DangerHover" Color="#DE6C60" />
+    <SolidColorBrush x:Key="DangerSoft" Color="#33C0554B" />
+    <SolidColorBrush x:Key="Success" Color="#7FA36B" />
+    <SolidColorBrush x:Key="SuccessSoft" Color="#337FA36B" />
+    <SolidColorBrush x:Key="Warning" Color="#D9A441" />
+    <SolidColorBrush x:Key="WarningSoft" Color="#33D9A441" />
+    <SolidColorBrush x:Key="SelectionBg" Color="#3A2B1F" />
+    <SolidColorBrush x:Key="SelectionBorder" Color="#7A5C39" />
+    <SolidColorBrush x:Key="ScrollBarTrack" Color="#00000000" />
+    <SolidColorBrush x:Key="ScrollBarThumb" Color="#4A382A" />
+    <SolidColorBrush x:Key="ScrollBarThumbHover" Color="#6B5139" />
+    <SolidColorBrush x:Key="WindowBorder" Color="#33261D" />
+</ResourceDictionary>
