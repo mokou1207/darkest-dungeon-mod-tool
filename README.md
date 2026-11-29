@@ -8,6 +8,7 @@
 ![界面预览](docs/images/preview.png)
 
 <p align="center">
+  <a href="https://github.com/mokou1207/darkest-dungeon-mod-tool/actions/workflows/build.yml"><img alt="build" src="https://github.com/mokou1207/darkest-dungeon-mod-tool/actions/workflows/build.yml/badge.svg" /></a>
   <img alt=".NET" src="https://img.shields.io/badge/.NET-8.0-512BD4" />
   <img alt="Platform" src="https://img.shields.io/badge/Windows-10%2F11%20x64-0078D4" />
   <img alt="Version" src="https://img.shields.io/badge/version-2.1.4-C9A15B" />
