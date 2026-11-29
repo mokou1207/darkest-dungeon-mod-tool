@@ -1,5 +1,7 @@
 # Changelog
 
+> 本项目基于 Steam 创意工坊《Darkest Dungeon 存档Mod设置工具》（作者 Yhank）改进，v2 重写、测试与文档全程由 DeepSeek 完成。
+
 本项目从 v2.0.0 开始完全重写；旧版 1.x 的数据格式保持兼容。
 
 ## v2.1.4
