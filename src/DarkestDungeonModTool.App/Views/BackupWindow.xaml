@@ -18,6 +18,7 @@
 
         <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,10">
             <Button Content="立即备份当前存档" Style="{StaticResource PrimaryButton}" Click="BackupNow_Click" />
+            <Button Content="对比差异" Margin="8,0,0,0" Click="Compare_Click" ToolTip="查看所选备份与当前存档的 Mod 列表差异" />
             <Button Content="恢复所选备份" Margin="8,0,0,0" Click="Restore_Click" />
             <Button Content="删除所选备份" Margin="8,0,0,0" Click="Delete_Click" />
             <Button Content="清理旧备份" Margin="8,0,0,0" Click="Cleanup_Click" />

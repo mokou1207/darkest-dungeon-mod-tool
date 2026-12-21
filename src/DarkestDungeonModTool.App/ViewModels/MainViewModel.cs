@@ -16,6 +16,15 @@ public sealed class MainViewModel : ObservableObject
     private readonly List<RelayCommand> _commands = new();
     private readonly AsyncRelayCommand _rescanCommand;
     private readonly AsyncRelayCommand _applyCommand;
+    private readonly AsyncRelayCommand _checkConflictsCommand;
+
+    private const int MaxUndoSteps = 50;
+    private sealed record ActiveStateSnapshot(
+        string Description,
+        List<(string CategoryId, List<SaveModEntry> Mods)> Groups,
+        Dictionary<string, string> Assignments);
+    private readonly List<ActiveStateSnapshot> _undoStack = new();
+    private readonly List<ActiveStateSnapshot> _redoStack = new();
 
     private List<ModInfo> _localMods = new();
     private List<ModInfo> _steamMods = new();
@@ -28,6 +37,8 @@ public sealed class MainViewModel : ObservableObject
     private bool _isScanning;
     private string _statusText = "准备就绪";
     private string _searchText = string.Empty;
+    private string _activeSearchText = string.Empty;
+    private int _availableSourceFilter; // 0=全部 1=本地 2=创意工坊
     private SaveGameInfo? _selectedSave;
     private ModInfo? _selectedAvailableMod;
     private ActiveModEntry? _selectedActiveMod;
@@ -55,6 +66,7 @@ public sealed class MainViewModel : ObservableObject
 
         _rescanCommand = new AsyncRelayCommand(() => RescanAsync(), () => !IsScanning);
         _applyCommand = new AsyncRelayCommand(ApplyActiveAsync, () => SelectedSave is not null && IsDirty);
+        _checkConflictsCommand = new AsyncRelayCommand(CheckConflictsAsync, () => !IsScanning && ActiveModCount > 1);
 
         SetPathsCommand = Add(new RelayCommand(OpenPathSettings));
         RescanCommand = _rescanCommand;
@@ -63,6 +75,10 @@ public sealed class MainViewModel : ObservableObject
         ClearModsCommand = Add(new RelayCommand(ClearActive, () => ActiveModCount > 0));
         ResetModsCommand = Add(new RelayCommand(ResetActive, () => SelectedSave is not null));
         ApplyModsCommand = _applyCommand;
+        CheckConflictsCommand = _checkConflictsCommand;
+        UndoCommand = Add(new RelayCommand(Undo, () => CanUndo));
+        RedoCommand = Add(new RelayCommand(Redo, () => CanRedo));
+        RemoveMissingModsCommand = Add(new RelayCommand(RemoveMissingMods, () => MissingModCount > 0));
         BackupManagerCommand = Add(new RelayCommand(OpenBackupManager));
         LaunchGameCommand = Add(new RelayCommand(LaunchGame));
         OpenGameFolderCommand = Add(new RelayCommand(OpenGameFolder));
@@ -82,9 +98,9 @@ public sealed class MainViewModel : ObservableObject
     public Dictionary<string, List<PresetModEntry>> Presets { get; }
 
     public ObservableCollection<SaveGameInfo> SaveFiles { get; } = new();
-    public ObservableCollection<ModInfo> AvailableMods { get; } = new();
+    public BulkObservableCollection<ModInfo> AvailableMods { get; } = new();
     public ObservableCollection<ModCategoryGroup> ModGroups { get; } = new();
-    public ObservableCollection<object> ActiveDisplayItems { get; } = new();
+    public BulkObservableCollection<object> ActiveDisplayItems { get; } = new();
     public ObservableCollection<DlcStateItem> DlcStates { get; } = new();
     public ObservableCollection<BackupRecord> Backups { get; } = new();
 
@@ -95,6 +111,10 @@ public sealed class MainViewModel : ObservableObject
     public RelayCommand ClearModsCommand { get; }
     public RelayCommand ResetModsCommand { get; }
     public AsyncRelayCommand ApplyModsCommand { get; }
+    public AsyncRelayCommand CheckConflictsCommand { get; }
+    public RelayCommand UndoCommand { get; }
+    public RelayCommand RedoCommand { get; }
+    public RelayCommand RemoveMissingModsCommand { get; }
     public RelayCommand BackupManagerCommand { get; }
     public RelayCommand LaunchGameCommand { get; }
     public RelayCommand OpenGameFolderCommand { get; }
@@ -198,6 +218,36 @@ public sealed class MainViewModel : ObservableObject
             RefreshAvailableMods();
         }
     }
+
+    public string ActiveSearchText
+    {
+        get => _activeSearchText;
+        set
+        {
+            if (!SetProperty(ref _activeSearchText, value)) return;
+            RebuildActiveDisplay();
+        }
+    }
+
+    public string AvailableSourceFilterLabel => _availableSourceFilter switch
+    {
+        1 => "仅本地",
+        2 => "仅工坊",
+        _ => "全部来源",
+    };
+
+    public void CycleAvailableSourceFilter()
+    {
+        _availableSourceFilter = (_availableSourceFilter + 1) % 3;
+        OnPropertyChanged(nameof(AvailableSourceFilterLabel));
+        RefreshAvailableMods();
+        ToastRequested?.Invoke($"可选 Mod 筛选：{AvailableSourceFilterLabel}");
+    }
+
+    public bool CanUndo => _undoStack.Count > 0;
+    public bool CanRedo => _redoStack.Count > 0;
+    public string UndoToolTip => _undoStack.Count > 0 ? $"撤销：{_undoStack[^1].Description} (Ctrl+Z)" : "撤销 (Ctrl+Z)";
+    public string RedoToolTip => _redoStack.Count > 0 ? $"重做：{_redoStack[^1].Description} (Ctrl+Y)" : "重做 (Ctrl+Y)";
 
     public string ThemeLabel { get; private set; } = "深色主题";
 
@@ -379,6 +429,7 @@ public sealed class MainViewModel : ObservableObject
         var previousPath = SelectedSave?.FilePath;
         try
         {
+            Converters.ModImageConverter.ClearCache();
             var paths = Paths;
             var bundle = await Task.Run(() => new ScanBundle
             {
@@ -453,6 +504,7 @@ public sealed class MainViewModel : ObservableObject
 
     private void LoadActiveModsFromSave()
     {
+        ClearHistory();
         foreach (var group in ModGroups) group.Mods.Clear();
         if (SelectedSave is not null)
         {
@@ -464,6 +516,13 @@ public sealed class MainViewModel : ObservableObject
             }
         }
         RefreshActiveState();
+    }
+
+    public string FormatModDisplayName(SaveModEntry entry)
+    {
+        var mod = ResolveMod(entry);
+        var prefix = entry.IsSteam ? "[工坊]" : "[本地]";
+        return mod is not null ? $"{prefix} {mod.Title}" : $"{prefix} {entry.Name}";
     }
 
     private ModInfo? ResolveMod(SaveModEntry entry)
@@ -556,7 +615,7 @@ public sealed class MainViewModel : ObservableObject
     private ModCategoryGroup? FindGroupContaining(ActiveModEntry entry) =>
         ModGroups.FirstOrDefault(g => g.Mods.Contains(entry));
 
-    /// <summary>根据分类与组内顺序重建右侧列表的显示项（分类头 + 展开后的 Mod 行）。</summary>
+    /// <summary>根据分类与组内顺序重建右侧列表的显示项（分类头 + 展开后的 Mod 行），支持右侧实时搜索过滤。</summary>
     public void RebuildActiveDisplay()
     {
         var order = 0;
@@ -570,16 +629,44 @@ public sealed class MainViewModel : ObservableObject
             }
         }
 
-        ActiveDisplayItems.Clear();
-        foreach (var group in ModGroups)
+        var filter = ActiveSearchText?.Trim() ?? string.Empty;
+        var items = new List<object>(ModGroups.Count + order);
+        if (string.IsNullOrEmpty(filter))
         {
-            ActiveDisplayItems.Add(group);
-            if (group.IsCollapsed) continue;
-            foreach (var entry in group.Mods) ActiveDisplayItems.Add(entry);
+            foreach (var group in ModGroups)
+            {
+                items.Add(group);
+                if (group.IsCollapsed) continue;
+                foreach (var entry in group.Mods) items.Add(entry);
+            }
         }
+        else
+        {
+            foreach (var group in ModGroups)
+            {
+                var matched = group.Mods.Where(e => MatchesActiveFilter(e, filter)).ToList();
+                if (matched.Count == 0) continue;
+                items.Add(group);
+                foreach (var entry in matched) items.Add(entry);
+            }
+        }
+
+        ActiveDisplayItems.ReplaceAll(items);
         OnPropertyChanged(nameof(ActiveModCount));
         OnPropertyChanged(nameof(HasActiveMods));
         OnPropertyChanged(nameof(StatusDetail));
+    }
+
+    private static bool MatchesActiveFilter(ActiveModEntry entry, string filter)
+    {
+        if (entry.Title.Contains(filter, StringComparison.OrdinalIgnoreCase)) return true;
+        if (entry.Identifier.Contains(filter, StringComparison.OrdinalIgnoreCase)) return true;
+        if (entry.Mod is { } mod)
+        {
+            if (mod.FolderName.Contains(filter, StringComparison.OrdinalIgnoreCase)) return true;
+            if (mod.Tags.Any(t => t.Contains(filter, StringComparison.OrdinalIgnoreCase))) return true;
+        }
+        return false;
     }
 
     // ===================== 分类操作 =====================
@@ -626,6 +713,7 @@ public sealed class MainViewModel : ObservableObject
     public void DeleteCategory(ModCategoryGroup group)
     {
         if (group.IsUncategorized) return;
+        ClearHistory();
         var uncategorized = UncategorizedGroup;
         foreach (var entry in group.Mods.ToList())
         {
@@ -676,22 +764,26 @@ public sealed class MainViewModel : ObservableObject
 
     public void MoveEntriesToCategory(IEnumerable<ActiveModEntry> entries, ModCategoryGroup target)
     {
-        var moved = 0;
-        foreach (var entry in entries.Distinct().ToList())
+        var candidates = entries.Distinct().Where(e =>
+        {
+            var source = FindGroupContaining(e);
+            return source is not null && !ReferenceEquals(source, target);
+        }).ToList();
+        if (candidates.Count == 0) return;
+
+        PushUndo($"移动 {candidates.Count} 个 Mod 到「{target.Name}」");
+        foreach (var entry in candidates)
         {
             var source = FindGroupContaining(entry);
-            if (source is null || ReferenceEquals(source, target)) continue;
+            if (source is null) continue;
             source.Mods.Remove(entry);
             target.Mods.Add(entry);
             AssignCategory(entry, target);
-            moved++;
         }
-        if (moved > 0)
-        {
-            PersistCategories();
-            RefreshActiveState();
-            StatusText = $"已移动 {moved} 个 Mod 到分类「{target.Name}」";
-        }
+        if (target.IsCollapsed) target.IsCollapsed = false;
+        PersistCategories();
+        RefreshActiveState();
+        StatusText = $"已移动 {candidates.Count} 个 Mod 到分类「{target.Name}」";
     }
 
     // ===================== 可选列表 =====================
@@ -702,10 +794,11 @@ public sealed class MainViewModel : ObservableObject
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
         var filter = SearchText?.Trim() ?? string.Empty;
 
-        AvailableMods.Clear();
-        var filtered = new List<ModInfo>();
+        var filtered = new List<ModInfo>(_allMods.Count);
         foreach (var mod in _allMods)
         {
+            if (_availableSourceFilter == 1 && mod.IsSteam) continue;
+            if (_availableSourceFilter == 2 && !mod.IsSteam) continue;
             var key = (mod.IsSteam ? "S:" : "L:") + mod.Identifier;
             if (activeKeys.Contains(key)) continue;
             if (!MatchesFilter(mod, filter)) continue;
@@ -724,7 +817,7 @@ public sealed class MainViewModel : ObservableObject
         };
         filtered.Sort(comparison);
         if (!_sortAscending) filtered.Reverse();
-        foreach (var mod in filtered) AvailableMods.Add(mod);
+        AvailableMods.ReplaceAll(filtered);
 
         OnPropertyChanged(nameof(AvailableModCount));
         OnPropertyChanged(nameof(StatusDetail));
@@ -766,7 +859,8 @@ public sealed class MainViewModel : ObservableObject
         if (string.IsNullOrEmpty(filter)) return true;
         return mod.Title.Contains(filter, StringComparison.OrdinalIgnoreCase)
                || mod.Identifier.Contains(filter, StringComparison.OrdinalIgnoreCase)
-               || mod.FolderName.Contains(filter, StringComparison.OrdinalIgnoreCase);
+               || mod.FolderName.Contains(filter, StringComparison.OrdinalIgnoreCase)
+               || mod.Tags.Any(t => t.Contains(filter, StringComparison.OrdinalIgnoreCase));
     }
 
     // ===================== Mod 列表操作 =====================
@@ -778,12 +872,19 @@ public sealed class MainViewModel : ObservableObject
         var existing = FlattenActiveMods()
             .Select(a => (a.IsSteam ? "S:" : "L:") + a.Identifier)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var added = 0;
-        var lastGroup = UncategorizedGroup;
+        var toAdd = new List<ModInfo>();
         foreach (var mod in mods)
         {
             var key = (mod.IsSteam ? "S:" : "L:") + mod.Identifier;
-            if (!existing.Add(key)) continue;
+            if (existing.Add(key)) toAdd.Add(mod);
+        }
+        if (toAdd.Count == 0) return;
+
+        PushUndo($"添加 {toAdd.Count} 个 Mod");
+        var lastGroup = UncategorizedGroup;
+        var nextIndex = targetGroup is null ? 0 : Math.Clamp(insertIndex, 0, targetGroup.Mods.Count);
+        foreach (var mod in toAdd)
+        {
             var entry = new SaveModEntry
             {
                 Name = mod.Identifier,
@@ -793,25 +894,21 @@ public sealed class MainViewModel : ObservableObject
             var group = targetGroup ?? CategoryFor(mod.Source, mod.Identifier);
             if (targetGroup is not null) AssignCategory(active, targetGroup);
             else active.Category = group;
-            var index = targetGroup is null
-                ? group.Mods.Count
-                : Math.Clamp(insertIndex, 0, group.Mods.Count);
+            if (group.IsCollapsed) group.IsCollapsed = false;
+            var index = targetGroup is null ? group.Mods.Count : Math.Clamp(nextIndex++, 0, group.Mods.Count);
             group.Mods.Insert(index, active);
             lastGroup = group;
-            added++;
         }
-        if (added > 0)
-        {
-            if (targetGroup is not null) PersistCategories();
-            RefreshActiveState();
-            StatusText = $"已添加 {added} 个 Mod 到“{lastGroup.Name}”（记得点击“保存修改”写入存档）";
-        }
+        if (targetGroup is not null) PersistCategories();
+        RefreshActiveState();
+        StatusText = $"已添加 {toAdd.Count} 个 Mod 到“{lastGroup.Name}”（记得点击“保存修改”写入存档）";
     }
 
     public void RemoveActiveEntries(IEnumerable<ActiveModEntry> entries)
     {
         var list = entries.Distinct().ToList();
         if (list.Count == 0) return;
+        PushUndo($"移除 {list.Count} 个 Mod");
         foreach (var entry in list)
         {
             var group = FindGroupContaining(entry);
@@ -821,40 +918,60 @@ public sealed class MainViewModel : ObservableObject
         StatusText = $"已从存档列表移除 {list.Count} 个 Mod";
     }
 
-    private void MoveSingle(ActiveModEntry entry, int delta)
+    private void RemoveMissingMods()
+    {
+        var missing = FlattenActiveMods().Where(m => m.IsMissing).ToList();
+        if (missing.Count == 0) return;
+        if (!DialogService.Confirm("清理缺失 Mod",
+                $"确定将当前列表中的 {missing.Count} 个缺失 Mod 全部移除吗？\n移除后可通过 Ctrl+Z 撤销，或点击“保存修改”写入存档。",
+                "全部移除", "取消", DialogIcon.Warning))
+            return;
+        RemoveActiveEntries(missing);
+        ToastRequested?.Invoke($"已清理 {missing.Count} 个缺失 Mod");
+    }
+
+    private bool MoveSingle(ActiveModEntry entry, int delta)
     {
         var group = FindGroupContaining(entry);
-        if (group is null) return;
+        if (group is null) return false;
         var index = group.Mods.IndexOf(entry);
-        if (index < 0) return;
+        if (index < 0) return false;
 
         if (delta < 0 && index == 0)
         {
             var previous = ModGroups.ElementAtOrDefault(ModGroups.IndexOf(group) - 1);
-            if (previous is null || previous.IsUncategorized) return;
+            if (previous is null || previous.IsUncategorized) return false;
             group.Mods.RemoveAt(index);
             previous.Mods.Add(entry);
+            if (previous.IsCollapsed) previous.IsCollapsed = false;
             AssignCategory(entry, previous);
-            return;
+            return true;
         }
         if (delta > 0 && index == group.Mods.Count - 1)
         {
             var next = ModGroups.ElementAtOrDefault(ModGroups.IndexOf(group) + 1);
-            if (next is null) return;
+            if (next is null) return false;
             group.Mods.RemoveAt(index);
             next.Mods.Insert(0, entry);
+            if (next.IsCollapsed) next.IsCollapsed = false;
             AssignCategory(entry, next);
-            return;
+            return true;
         }
 
         var target = Math.Clamp(index + delta, 0, group.Mods.Count - 1);
-        if (target == index) return;
+        if (target == index) return false;
         group.Mods.Move(index, target);
+        return true;
     }
 
     public void MoveActive(ActiveModEntry entry, int delta)
     {
-        MoveSingle(entry, delta);
+        PushUndo(delta < 0 ? "上移 Mod" : "下移 Mod");
+        if (!MoveSingle(entry, delta))
+        {
+            PopLastUndo();
+            return;
+        }
         PersistCategories();
         RefreshActiveState();
     }
@@ -863,8 +980,17 @@ public sealed class MainViewModel : ObservableObject
     public void MoveSelected(IEnumerable<ActiveModEntry> entries, int delta)
     {
         var ordered = entries.Distinct().OrderBy(e => e.Order).ToList();
+        if (ordered.Count == 0) return;
         if (delta > 0) ordered.Reverse();
-        foreach (var entry in ordered) MoveSingle(entry, delta);
+        PushUndo(delta < 0 ? $"上移 {ordered.Count} 个 Mod" : $"下移 {ordered.Count} 个 Mod");
+        var changed = false;
+        foreach (var entry in ordered)
+            if (MoveSingle(entry, delta)) changed = true;
+        if (!changed)
+        {
+            PopLastUndo();
+            return;
+        }
         PersistCategories();
         RefreshActiveState();
     }
@@ -881,16 +1007,17 @@ public sealed class MainViewModel : ObservableObject
             if (oldIndex < target) target--;
             target = Math.Clamp(target, 0, source.Mods.Count - 1);
             if (target == oldIndex) return;
+            PushUndo($"调整「{entry.Title}」顺序");
             source.Mods.Move(oldIndex, target);
         }
         else
         {
+            PushUndo($"移动「{entry.Title}」到「{targetGroup.Name}」");
             source.Mods.Remove(entry);
             var target = Math.Clamp(insertIndex, 0, targetGroup.Mods.Count);
             targetGroup.Mods.Insert(target, entry);
+            if (targetGroup.IsCollapsed) targetGroup.IsCollapsed = false;
             AssignCategory(entry, targetGroup);
-            _categoryData.Assignments[ModCategoryDefaults.Key(
-                entry.IsSteam ? ModSource.Steam : ModSource.Local, entry.Identifier)] = targetGroup.Id;
         }
         PersistCategories();
         RefreshActiveState();
@@ -931,11 +1058,147 @@ public sealed class MainViewModel : ObservableObject
         return false;
     }
 
+    // ===================== 撤销 / 重做 =====================
+    private ActiveStateSnapshot CaptureSnapshot(string description)
+    {
+        var groups = ModGroups
+            .Select(g => (g.Id, g.Mods.Select(m => m.Entry).ToList()))
+            .ToList();
+        var assignments = new Dictionary<string, string>(_categoryData.Assignments, StringComparer.Ordinal);
+        return new ActiveStateSnapshot(description, groups, assignments);
+    }
+
+    private void PushUndo(string description)
+    {
+        _undoStack.Add(CaptureSnapshot(description));
+        if (_undoStack.Count > MaxUndoSteps) _undoStack.RemoveAt(0);
+        _redoStack.Clear();
+        NotifyHistoryChanged();
+    }
+
+    private void PopLastUndo()
+    {
+        if (_undoStack.Count == 0) return;
+        _undoStack.RemoveAt(_undoStack.Count - 1);
+        NotifyHistoryChanged();
+    }
+
+    private void ClearHistory()
+    {
+        if (_undoStack.Count == 0 && _redoStack.Count == 0) return;
+        _undoStack.Clear();
+        _redoStack.Clear();
+        NotifyHistoryChanged();
+    }
+
+    private void NotifyHistoryChanged()
+    {
+        OnPropertyChanged(nameof(CanUndo));
+        OnPropertyChanged(nameof(CanRedo));
+        OnPropertyChanged(nameof(UndoToolTip));
+        OnPropertyChanged(nameof(RedoToolTip));
+    }
+
+    private void RestoreSnapshot(ActiveStateSnapshot snapshot)
+    {
+        _categoryData.Assignments = new Dictionary<string, string>(snapshot.Assignments, StringComparer.Ordinal);
+        foreach (var group in ModGroups) group.Mods.Clear();
+        var groupById = ModGroups.ToDictionary(g => g.Id, StringComparer.Ordinal);
+        foreach (var (catId, entries) in snapshot.Groups)
+        {
+            var target = groupById.TryGetValue(catId, out var g) ? g : UncategorizedGroup;
+            foreach (var entry in entries)
+            {
+                var mod = ResolveMod(entry);
+                target.Mods.Add(new ActiveModEntry(entry, mod) { Category = target });
+            }
+        }
+        PersistCategories();
+        RefreshActiveState();
+    }
+
+    public void Undo()
+    {
+        if (_undoStack.Count == 0) return;
+        var snapshot = _undoStack[^1];
+        _undoStack.RemoveAt(_undoStack.Count - 1);
+        _redoStack.Add(CaptureSnapshot(snapshot.Description));
+        RestoreSnapshot(snapshot);
+        NotifyHistoryChanged();
+        StatusText = $"已撤销：{snapshot.Description}";
+        ToastRequested?.Invoke($"已撤销：{snapshot.Description}");
+    }
+
+    public void Redo()
+    {
+        if (_redoStack.Count == 0) return;
+        var snapshot = _redoStack[^1];
+        _redoStack.RemoveAt(_redoStack.Count - 1);
+        _undoStack.Add(CaptureSnapshot(snapshot.Description));
+        RestoreSnapshot(snapshot);
+        NotifyHistoryChanged();
+        StatusText = $"已重做：{snapshot.Description}";
+        ToastRequested?.Invoke($"已重做：{snapshot.Description}");
+    }
+
+    // ===================== 冲突检测 =====================
+    private async Task CheckConflictsAsync()
+    {
+        var active = FlattenActiveMods();
+        if (active.Count < 2)
+        {
+            DialogService.Info("Mod 冲突检测", "当前存档 Mod 数量不足 2 个，无需检测冲突。");
+            return;
+        }
+
+        var ordered = new List<ModConflictDetector.OrderedMod>(active.Count);
+        var missingCount = 0;
+        for (var i = 0; i < active.Count; i++)
+        {
+            var entry = active[i];
+            if (entry.Mod is null || string.IsNullOrEmpty(entry.FolderPath))
+            {
+                missingCount++;
+                continue;
+            }
+            ordered.Add(new ModConflictDetector.OrderedMod(
+                i + 1,
+                entry.Identifier,
+                entry.Title,
+                entry.IsSteam ? ModSource.Steam : ModSource.Local,
+                entry.FolderPath));
+        }
+
+        IsScanning = true;
+        StatusText = "正在扫描已启用 Mod 的文件冲突 ...";
+        try
+        {
+            var report = await Task.Run(() => ModConflictDetector.Analyze(ordered, missingCount));
+            StatusText = report.ConflictingFileCount > 0
+                ? $"冲突检测完成：发现 {report.ConflictingFileCount} 个同名冲突文件（涉及 {report.ConflictingModCount} 个 Mod，耗时 {report.Elapsed.TotalMilliseconds:0} ms）"
+                : $"冲突检测完成：已扫描 {report.ScannedModCount} 个 Mod，未发现同名文件冲突（耗时 {report.Elapsed.TotalMilliseconds:0} ms）";
+            var window = new ConflictWindow(report) { Owner = DialogService.ActiveWindow() };
+            window.ShowDialog();
+        }
+        catch (Exception ex)
+        {
+            LogService.Error("冲突检测失败", ex);
+            DialogService.Error("冲突检测失败", ex.Message);
+            StatusText = "冲突检测失败";
+        }
+        finally
+        {
+            IsScanning = false;
+            RaiseCommands();
+        }
+    }
+
     private void ClearActive()
     {
         if (ActiveModCount == 0) return;
-        if (!DialogService.Confirm("清空 Mod 列表", "确定要清空当前的存档 Mod 列表吗？\n清空后仍需点击“保存修改”才会写入存档。", "清空", "取消"))
+        if (!DialogService.Confirm("清空 Mod 列表", "确定要清空当前的存档 Mod 列表吗？\n清空后可通过 Ctrl+Z 撤销，仍需点击“保存修改”才会写入存档。", "清空", "取消"))
             return;
+        PushUndo("清空 Mod 列表");
         foreach (var group in ModGroups) group.Mods.Clear();
         RefreshActiveState();
         StatusText = "已清空存档 Mod 列表（尚未写入存档）";
@@ -971,8 +1234,9 @@ public sealed class MainViewModel : ObservableObject
             message += $"\n其中 {MissingModCount} 个 Mod 当前未找到，但会保持原样写入。";
         message += Settings.AutoBackup ? "\n\n写入前会自动备份当前存档。" : "\n\n注意：自动备份已关闭！";
         if (IsGameRunning())
-            message += "\n\n⚠ 检测到游戏正在运行，强烈建议先退出游戏再写入存档。";
-        message += "\n建议先退出游戏再进行操作。";
+            message += "\n\n⚠ 检测到《暗黑地牢》正在运行，强烈建议先退出游戏再写入存档！";
+        else
+            message += "\n建议在未运行游戏时写入存档。";
         if (!DialogService.Confirm("保存修改", message, "写入存档", "取消")) return;
 
         IsScanning = true;
@@ -1093,6 +1357,7 @@ public sealed class MainViewModel : ObservableObject
                 return;
         }
 
+        PushUndo($"应用预设「{name}」");
         foreach (var group in ModGroups) group.Mods.Clear();
         foreach (var (entry, mod) in resolved)
         {
@@ -1346,7 +1611,7 @@ public sealed class MainViewModel : ObservableObject
     {
         try
         {
-            return Process.GetProcessesByName("DarkestDungeon").Length > 0;
+            return DdConstants.GameProcessNames.Any(name => Process.GetProcessesByName(name).Length > 0);
         }
         catch
         {
@@ -1382,12 +1647,20 @@ public sealed class MainViewModel : ObservableObject
             // 尝试直接启动游戏
         }
         var gameDir = GameDirectory;
-        var exe = gameDir is null ? null : Path.Combine(gameDir, DdConstants.GameExeName);
-        if (exe is not null && File.Exists(exe))
+        var exe = gameDir is null
+            ? null
+            : DdConstants.GameExeRelativePaths
+                .Select(rel => Path.Combine(gameDir, rel))
+                .FirstOrDefault(File.Exists);
+        if (exe is not null)
         {
             try
             {
-                Process.Start(new ProcessStartInfo(exe) { WorkingDirectory = gameDir, UseShellExecute = true });
+                Process.Start(new ProcessStartInfo(exe)
+                {
+                    WorkingDirectory = Path.GetDirectoryName(exe) ?? gameDir,
+                    UseShellExecute = true,
+                });
                 StatusText = "已启动游戏";
                 return;
             }
@@ -1548,5 +1821,6 @@ public sealed class MainViewModel : ObservableObject
         foreach (var command in _commands) command.RaiseCanExecuteChanged();
         _rescanCommand.RaiseCanExecuteChanged();
         _applyCommand.RaiseCanExecuteChanged();
+        _checkConflictsCommand.RaiseCanExecuteChanged();
     }
 }

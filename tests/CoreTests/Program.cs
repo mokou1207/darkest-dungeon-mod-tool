@@ -211,6 +211,27 @@ try
         Check(scan.LocalMods.All(m => m.PreviewImagePath is null || File.Exists(m.PreviewImagePath)), "本地 Mod 预览图路径有效");
         Check(scan.SteamMods.All(m => m.Identifier.Length > 0), "创意工坊 Mod ID 有效");
     }
+
+    // 8. Mod 文件冲突检测测试
+    var modA = Path.Combine(sandbox, "mock_mod_a");
+    var modB = Path.Combine(sandbox, "mock_mod_b");
+    Directory.CreateDirectory(Path.Combine(modA, "shared", "buffs"));
+    Directory.CreateDirectory(Path.Combine(modB, "shared", "buffs"));
+    Directory.CreateDirectory(Path.Combine(modB, "heroes", "crusader"));
+    File.WriteAllText(Path.Combine(modA, "project.xml"), "<project><Title>ModA</Title></project>");
+    File.WriteAllText(Path.Combine(modB, "project.xml"), "<project><Title>ModB</Title></project>");
+    File.WriteAllText(Path.Combine(modA, "shared", "buffs", "base.buffs.json"), "{}");
+    File.WriteAllText(Path.Combine(modB, "shared", "buffs", "base.buffs.json"), "{}");
+    File.WriteAllText(Path.Combine(modB, "heroes", "crusader", "crusader.info.darkest"), "");
+    var conflictReport = ModConflictDetector.Analyze(new[]
+    {
+        new ModConflictDetector.OrderedMod(1, "mod_a", "Mod A", ModSource.Local, modA),
+        new ModConflictDetector.OrderedMod(2, "mod_b", "Mod B", ModSource.Local, modB),
+    });
+    Check(conflictReport.ConflictingFileCount == 1, "冲突检测忽略 project.xml 且精准识别 1 个同名冲突文件");
+    Check(conflictReport.FileConflicts[0].RelativePath == "shared/buffs/base.buffs.json", "冲突相对路径正确");
+    Check(conflictReport.FileConflicts[0].Winner.Identifier == "mod_a", "冲突胜出者为加载顺序靠前的 Mod");
+    Check(conflictReport.ModPairs.Count == 1 && conflictReport.ModPairs[0].Loser.Identifier == "mod_b", "Mod 覆盖对汇总正确");
 }
 finally
 {

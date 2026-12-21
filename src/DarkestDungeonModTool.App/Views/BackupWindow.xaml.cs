@@ -37,6 +37,63 @@ public partial class BackupWindow : Window
         if (record is not null) StatusText.Text = $"已创建备份：{record.FileName}";
     }
 
+    private void Compare_Click(object sender, RoutedEventArgs e)
+    {
+        var selected = Selected;
+        if (selected is null)
+        {
+            DialogService.Info("对比差异", "请先在列表中选择要对比的备份。");
+            return;
+        }
+        if (_viewModel.SelectedSave is null)
+        {
+            DialogService.Info("对比差异", "请先在主界面选择一个存档。");
+            return;
+        }
+        try
+        {
+            var diff = BackupService.CompareWithSave(selected, _viewModel.SelectedSave);
+            var lines = new List<string>
+            {
+                $"备份文件：{diff.BackupFileName}",
+                $"备份存档：{diff.BackupSave.EstateName}（{diff.BackupSave.DifficultyLabel}）· {diff.BackupSave.ModCount} 个 Mod",
+                $"当前存档：{_viewModel.SelectedSave.EstateName}（{_viewModel.SelectedSave.DifficultyLabel}）· {_viewModel.SelectedSave.ModCount} 个 Mod",
+                $"共同 Mod：{diff.CommonCount} 个　|　加载顺序：{(diff.OrderChanged ? "有变化" : "完全一致")}",
+            };
+            if (diff.OnlyInBackup.Count == 0 && diff.OnlyInCurrent.Count == 0 && !diff.OrderChanged)
+            {
+                lines.Add(string.Empty);
+                lines.Add("该备份与当前存档的 Mod 列表及顺序完全一致。");
+            }
+            else
+            {
+                if (diff.OnlyInBackup.Count > 0)
+                {
+                    lines.Add(string.Empty);
+                    lines.Add($"【恢复后将多出 / 仅在备份中】({diff.OnlyInBackup.Count} 个)：");
+                    foreach (var m in diff.OnlyInBackup.Take(12))
+                        lines.Add("  + " + _viewModel.FormatModDisplayName(m));
+                    if (diff.OnlyInBackup.Count > 12)
+                        lines.Add($"  … 以及其余 {diff.OnlyInBackup.Count - 12} 个");
+                }
+                if (diff.OnlyInCurrent.Count > 0)
+                {
+                    lines.Add(string.Empty);
+                    lines.Add($"【恢复后将移除 / 仅在当前存档中】({diff.OnlyInCurrent.Count} 个)：");
+                    foreach (var m in diff.OnlyInCurrent.Take(12))
+                        lines.Add("  - " + _viewModel.FormatModDisplayName(m));
+                    if (diff.OnlyInCurrent.Count > 12)
+                        lines.Add($"  … 以及其余 {diff.OnlyInCurrent.Count - 12} 个");
+                }
+            }
+            DialogService.Info("备份与当前存档 Mod 差异", string.Join("\n", lines));
+        }
+        catch (Exception ex)
+        {
+            DialogService.Error("对比失败", ex.Message);
+        }
+    }
+
     private async void Restore_Click(object sender, RoutedEventArgs e)
     {
         var selected = Selected;
@@ -78,6 +135,7 @@ public partial class BackupWindow : Window
     private void Settings_Changed(object sender, RoutedEventArgs e)
     {
         _viewModel.Settings.AutoBackup = AutoBackupCheck.IsChecked == true;
+        try { SettingsService.SaveSettings(_viewModel.Settings); } catch { /* 忽略 */ }
     }
 
     private void ApplySettings_Click(object sender, RoutedEventArgs e)
@@ -86,7 +144,8 @@ public partial class BackupWindow : Window
         {
             _viewModel.Settings.BackupRetentionDays = days;
             _viewModel.Settings.AutoBackup = AutoBackupCheck.IsChecked == true;
-            StatusText.Text = $"已设置：自动备份{( _viewModel.Settings.AutoBackup ? "开启" : "关闭")}，保留 {days} 天";
+            try { SettingsService.SaveSettings(_viewModel.Settings); } catch { /* 忽略 */ }
+            StatusText.Text = $"已保存设置：自动备份{(_viewModel.Settings.AutoBackup ? "开启" : "关闭")}，保留 {days} 天";
         }
         else
         {

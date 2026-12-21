@@ -12,9 +12,14 @@ namespace DarkestDungeonModTool.App.Converters;
 /// <summary>Mod 预览图：读取 mod 目录图片，失败时使用内置默认图。</summary>
 public sealed class ModImageConverter : IValueConverter
 {
-    private static readonly Dictionary<string, BitmapImage> Cache = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly Dictionary<string, BitmapImage?> Cache = new(StringComparer.OrdinalIgnoreCase);
     private static readonly object Sync = new();
     private static BitmapImage? _default;
+
+    public static void ClearCache()
+    {
+        lock (Sync) Cache.Clear();
+    }
 
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
     {
@@ -25,11 +30,18 @@ public sealed class ModImageConverter : IValueConverter
             string text when !string.IsNullOrWhiteSpace(text) => text,
             _ => null,
         };
-        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path)) return GetDefault();
+        if (string.IsNullOrWhiteSpace(path)) return GetDefault();
 
         lock (Sync)
         {
-            if (Cache.TryGetValue(path, out var cached)) return cached;
+            if (Cache.TryGetValue(path, out var cached))
+                return cached ?? GetDefault();
+        }
+
+        if (!File.Exists(path))
+        {
+            lock (Sync) Cache[path] = null;
+            return GetDefault();
         }
 
         try
@@ -47,6 +59,7 @@ public sealed class ModImageConverter : IValueConverter
         }
         catch
         {
+            lock (Sync) Cache[path] = null;
             return GetDefault();
         }
     }

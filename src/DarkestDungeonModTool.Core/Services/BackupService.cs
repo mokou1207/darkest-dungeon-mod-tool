@@ -30,6 +30,58 @@ public static class BackupService
         public int ModCount { get; init; }
     }
 
+    public sealed class BackupDiffResult
+    {
+        public required string BackupFileName { get; init; }
+        public required SaveGameInfo BackupSave { get; init; }
+        public required List<SaveModEntry> OnlyInBackup { get; init; }
+        public required List<SaveModEntry> OnlyInCurrent { get; init; }
+        public int CommonCount { get; init; }
+        public bool OrderChanged { get; init; }
+    }
+
+    /// <summary>在不解压覆盖的前提下，直接对比备份 zip 中的 persist.game.json 与当前存档 Mod 列表的差异。</summary>
+    public static BackupDiffResult CompareWithSave(BackupRecord backup, SaveGameInfo currentSave)
+    {
+        var zipPath = Path.Combine(AppPaths.SaveBakDir, backup.FileName);
+        if (!File.Exists(zipPath))
+            throw new FileNotFoundException($"备份文件不存在：{backup.FileName}", zipPath);
+
+        using var archive = ZipFile.OpenRead(zipPath);
+        var entry = archive.Entries.FirstOrDefault(e =>
+            e.FullName.Equals(DdConstants.SaveFileName, StringComparison.OrdinalIgnoreCase)
+            || e.Name.Equals(DdConstants.SaveFileName, StringComparison.OrdinalIgnoreCase));
+        if (entry is null)
+            throw new InvalidDataException("备份压缩包中不包含 persist.game.json。");
+
+        using var stream = entry.Open();
+        using var ms = new MemoryStream();
+        stream.CopyTo(ms);
+        var backupSave = SaveGameService.LoadFromBytes(ms.ToArray(), entry.FullName, backup.CreatedAt);
+
+        static string KeyOf(SaveModEntry m) => (m.IsSteam ? "S:" : "L:") + m.Name;
+
+        var backupKeys = backupSave.Mods.Select(KeyOf).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var currentKeys = currentSave.Mods.Select(KeyOf).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        var onlyInBackup = backupSave.Mods.Where(m => !currentKeys.Contains(KeyOf(m))).ToList();
+        var onlyInCurrent = currentSave.Mods.Where(m => !backupKeys.Contains(KeyOf(m))).ToList();
+
+        var backupCommonOrder = backupSave.Mods.Where(m => currentKeys.Contains(KeyOf(m))).Select(KeyOf).ToList();
+        var currentCommonOrder = currentSave.Mods.Where(m => backupKeys.Contains(KeyOf(m))).Select(KeyOf).ToList();
+        var orderChanged = !backupCommonOrder.SequenceEqual(currentCommonOrder, StringComparer.OrdinalIgnoreCase);
+
+        return new BackupDiffResult
+        {
+            BackupFileName = backup.FileName,
+            BackupSave = backupSave,
+            OnlyInBackup = onlyInBackup,
+            OnlyInCurrent = onlyInCurrent,
+            CommonCount = backupCommonOrder.Count,
+            OrderChanged = orderChanged,
+        };
+    }
+
     /// <summary>为当前存档创建整目录 zip 备份，并登记到索引。</summary>
     public static BackupRecord CreateBackup(SaveGameInfo save)
     {

@@ -31,10 +31,19 @@ public static class AppMetadata
 {
     public const string Title = "暗黑地牢 Mod 管理器";
     public const string EnglishTitle = "Darkest Dungeon Mod Tool";
-    public const string Version = "2.1.4";
-    public const string BuildTag = "v2.1.4";
+    public const string Version = "2.2.0";
+    public const string BuildTag = "v2.2.0";
 
     public const string ChangeLog = """
+        【v2.2.0 全面优化：冲突检测 / 撤销重做 / 性能提升 / BUG 修复】
+        1. 新增 Mod 文件冲突检测：一键扫描当前存档所有已启用 Mod 的同名覆写文件，按加载顺序清晰标注谁覆盖谁，支持按文件或按 Mod 组查看并导出报告；
+        2. 新增撤销 / 重做（Ctrl+Z / Ctrl+Y）：所有添加、移除、拖拽、上下移、跨分类移动、清空、应用预设操作均可随时撤销与重做（最多 50 步）；
+        3. 新增右侧“存档 Mod”实时搜索、左侧来源快速筛选（全部 / 本地 / 创意工坊）与一键清理缺失 Mod；
+        4. 新增备份差异对比：在备份管理中无需恢复即可直接查看备份与当前存档的 Mod 增删与顺序变化；
+        5. 新增常用快捷键：Ctrl+S 保存修改、Ctrl+Z/Y 撤销重做、Delete 移除选中、Alt+↑/↓ 调整顺序、Ctrl+F 搜索；
+        6. 性能优化：Mod 扫描改为多线程并发；列表改用批量刷新（消除 150+ Mod 时的界面卡顿）；图片缓存优化零磁盘阻塞；DSON 序列化与哈希优化为单趟 O(N) 零多余分配；
+        7. BUG 修复：修复游戏进程检测（Darkest.exe）、批量拖入多 Mod 顺序反转、拖入折叠分类视觉消失、最小化关闭窗口坐标异常、备份设置未立即落盘、保存提示重复文案等问题。
+
         【v2.1.4 修复拖拽插入位置跳变】
         1. 拖拽目标改为按行几何位置计算，行与行之间的空隙也能正确插入；
         2. 修复指针落在行间空隙时指示线跳到列表末尾、松开后 Mod 被移到末尾的问题；
@@ -78,6 +87,6 @@ public static class AppMetadata
         """;
 
     public const string OriginalNote =
-        "本工具基于原版 DarkestDungeonModTool v1.2.5 的功能逆向分析并完全重写，" +
-        "存档格式、预设格式与旧版数据完全兼容。";
+        "本工具基于 Steam 创意工坊《Darkest Dungeon 存档Mod设置工具》（作者：Yhank）改进而来，" +
+        "v2 为独立重写实现，存档格式、预设格式与旧版数据完全兼容。";
 }

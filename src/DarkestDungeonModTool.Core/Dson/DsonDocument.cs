@@ -299,26 +299,16 @@ public sealed class DsonDocument
         var meta1 = new List<M1Entry>();
         var entries = new List<EncodedField>();
 
-        int CountAll(DsonNode obj)
-        {
-            int n = 0;
-            foreach (var child in obj.Children)
-            {
-                n++;
-                if (child.IsObject) n += CountAll(child);
-            }
-            return n;
-        }
-
-        void Visit(DsonNode obj, int parentFp)
+        int Visit(DsonNode obj, int parentFp)
         {
             int fp = meta1.Count;
+            int startEntries = entries.Count;
             meta1.Add(new M1Entry
             {
                 Parent = parentFp,
                 DirectChildren = obj.Children.Count,
-                AllChildren = CountAll(obj),
-                Meta2Index = entries.Count,
+                AllChildren = 0,
+                Meta2Index = startEntries,
             });
             entries.Add(new EncodedField
             {
@@ -327,11 +317,12 @@ public sealed class DsonDocument
                 Meta1Fp = fp,
                 Flags = obj.Flags,
             });
+            int totalDescendantFields = 0;
             foreach (var child in obj.Children)
             {
                 if (child.IsObject)
                 {
-                    Visit(child, fp);
+                    totalDescendantFields += 1 + Visit(child, fp);
                 }
                 else
                 {
@@ -343,8 +334,13 @@ public sealed class DsonDocument
                         Value = child.Value,
                         Flags = child.Flags,
                     });
+                    totalDescendantFields++;
                 }
             }
+            var entry = meta1[fp];
+            entry.AllChildren = totalDescendantFields;
+            meta1[fp] = entry;
+            return totalDescendantFields;
         }
 
         Visit(Root, -1);
@@ -540,9 +536,12 @@ public static class DsonHash
     {
         unchecked
         {
+            int maxBytes = Encoding.UTF8.GetMaxByteCount(name.Length);
+            Span<byte> buf = maxBytes <= 512 ? stackalloc byte[maxBytes] : new byte[maxBytes];
+            int written = Encoding.UTF8.GetBytes(name, buf);
             int h = 0;
-            foreach (byte b in Encoding.UTF8.GetBytes(name))
-                h = h * 53 + b;
+            for (int i = 0; i < written; i++)
+                h = h * 53 + buf[i];
             return h;
         }
     }

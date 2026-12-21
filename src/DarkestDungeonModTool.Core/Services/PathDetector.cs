@@ -51,7 +51,8 @@ public static class PathDetector
         foreach (var library in libraries)
         {
             var gameDir = Path.Combine(library, "steamapps", "common", "DarkestDungeon");
-            if (File.Exists(Path.Combine(gameDir, DdConstants.GameExeName)) || Directory.Exists(Path.Combine(gameDir, DdConstants.LocalModsDirName)))
+            if (DdConstants.GameExeRelativePaths.Any(rel => File.Exists(Path.Combine(gameDir, rel)))
+                || Directory.Exists(Path.Combine(gameDir, DdConstants.LocalModsDirName)))
             {
                 result.GameDir = gameDir;
                 break;

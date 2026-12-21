@@ -7,7 +7,15 @@ public static class DdConstants
     public const string SteamAppId = "262060";
 
     public const string LocalModsDirName = "mods";
-    public const string GameExeName = "DarkestDungeon.exe";
+    public const string GameExeName = "Darkest.exe";
+    public static readonly string[] GameExeRelativePaths =
+    {
+        Path.Combine("_windows", "Darkest.exe"),
+        Path.Combine("_windowsnosteam", "Darkest.exe"),
+        "Darkest.exe",
+        "DarkestDungeon.exe",
+    };
+    public static readonly string[] GameProcessNames = { "Darkest", "DarkestDungeon" };
     public const string SaveFileName = "persist.game.json";
     public const string SaveRootFolderName = "remote";
     public const string WorkshopFolderName = "workshop";

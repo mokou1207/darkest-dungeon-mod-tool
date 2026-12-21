@@ -108,11 +108,46 @@ public partial class MainWindow : Window
         {
             ToggleFullscreen();
             e.Handled = true;
+            return;
         }
-        else if (e.Key == Key.Escape && _isFullscreen)
+        if (e.Key == Key.Escape && _isFullscreen)
         {
             ExitFullscreen();
             e.Handled = true;
+            return;
+        }
+        if (e.Key == Key.F && (Keyboard.Modifiers & ModifierKeys.Control) != 0)
+        {
+            if (ActiveList.IsKeyboardFocusWithin) ActiveSearchBox.Focus();
+            else AvailableSearchBox.Focus();
+            e.Handled = true;
+            return;
+        }
+        // 避免在输入框中误触发列表快捷键
+        if (Keyboard.FocusedElement is System.Windows.Controls.Primitives.TextBoxBase) return;
+
+        if (e.Key == Key.Delete && ActiveList.IsKeyboardFocusWithin)
+        {
+            var entries = SelectedActiveEntries();
+            if (entries.Count > 0)
+            {
+                _viewModel.RemoveActiveEntries(entries);
+                e.Handled = true;
+            }
+        }
+        else if ((Keyboard.Modifiers & ModifierKeys.Alt) != 0 && ActiveList.IsKeyboardFocusWithin)
+        {
+            var key = e.Key == Key.System ? e.SystemKey : e.Key;
+            if (key == Key.Up)
+            {
+                MoveSelection(-1);
+                e.Handled = true;
+            }
+            else if (key == Key.Down)
+            {
+                MoveSelection(1);
+                e.Handled = true;
+            }
         }
     }
 
@@ -198,14 +233,14 @@ public partial class MainWindow : Window
             placement.IsMaximized = _restoreState == WindowState.Maximized;
             placement.IsFullscreen = true;
         }
-        else if (WindowState == WindowState.Maximized)
+        else if (WindowState is WindowState.Maximized or WindowState.Minimized)
         {
             var bounds = RestoreBounds;
             placement.Left = bounds.Left;
             placement.Top = bounds.Top;
-            placement.Width = bounds.Width;
-            placement.Height = bounds.Height;
-            placement.IsMaximized = true;
+            placement.Width = Math.Max(MinWidth, bounds.Width);
+            placement.Height = Math.Max(MinHeight, bounds.Height);
+            placement.IsMaximized = WindowState == WindowState.Maximized;
         }
         else
         {
@@ -233,6 +268,8 @@ public partial class MainWindow : Window
 
     private void AddSelected_Click(object sender, RoutedEventArgs e)
         => _viewModel.AddAvailableMods(SelectedAvailableMods());
+
+    private void CycleSourceFilter_Click(object sender, RoutedEventArgs e) => _viewModel.CycleAvailableSourceFilter();
 
     private void SortAvailableBySource_Click(object sender, RoutedEventArgs e) => _viewModel.CycleAvailableSort();
 
@@ -306,25 +343,36 @@ public partial class MainWindow : Window
         var menu = ActiveList.ContextMenu;
         if (menu is null) return;
 
+        var hitContainer = FindAncestor<ListBoxItem>(Mouse.DirectlyOver as DependencyObject);
+        if (hitContainer?.DataContext is ModCategoryGroup)
+        {
+            // 右键点在分类标题上时不弹出针对 Mod 的菜单
+            e.Handled = true;
+            return;
+        }
+
         // 右键点击未选中的 Mod 时先选中它，保证“移动到分类”等操作有目标
-        if (FindAncestor<ListBoxItem>(Mouse.DirectlyOver as DependencyObject) is { } container &&
-            container.DataContext is ActiveModEntry clicked && !ActiveList.SelectedItems.Contains(clicked))
+        if (hitContainer?.DataContext is ActiveModEntry clicked && !ActiveList.SelectedItems.Contains(clicked))
         {
             ActiveList.SelectedItem = clicked;
         }
 
         var entries = SelectedActiveEntries();
+        var hasEntries = entries.Count > 0;
+        foreach (var item in menu.Items.OfType<MenuItem>())
+            item.IsEnabled = hasEntries;
+
         var moveMenu = menu.Items.OfType<MenuItem>().FirstOrDefault(m => (m.Tag as string) == "MoveToCategory");
         if (moveMenu is not null)
         {
             moveMenu.Items.Clear();
             foreach (var group in _viewModel.ModGroups)
             {
-                var item = new MenuItem { Header = group.Name, Tag = group, IsEnabled = entries.Count > 0 };
+                var item = new MenuItem { Header = group.Name, Tag = group, IsEnabled = hasEntries };
                 item.Click += MoveToCategoryItem_Click;
                 moveMenu.Items.Add(item);
             }
-            moveMenu.IsEnabled = entries.Count > 0;
+            moveMenu.IsEnabled = hasEntries;
         }
     }
 

@@ -58,20 +58,31 @@ public static class SaveGameService
     public static SaveGameInfo Load(string persistGamePath)
     {
         var doc = DsonDocument.Load(persistGamePath);
-        var root = doc.Root;
         var file = new FileInfo(persistGamePath);
-        var folder = file.DirectoryName ?? Path.GetDirectoryName(persistGamePath) ?? string.Empty;
+        return FromDocument(doc, persistGamePath, file.LastWriteTime);
+    }
 
+    /// <summary>从内存字节数组解析 persist.game.json（用于备份差异对比等）。</summary>
+    public static SaveGameInfo LoadFromBytes(byte[] bytes, string virtualPath = "persist.game.json", DateTime lastWriteTime = default)
+    {
+        var doc = DsonDocument.Parse(bytes);
+        return FromDocument(doc, virtualPath, lastWriteTime);
+    }
+
+    private static SaveGameInfo FromDocument(DsonDocument doc, string persistGamePath, DateTime lastWriteTime)
+    {
+        var root = doc.Root;
+        var folder = Path.GetDirectoryName(persistGamePath) ?? string.Empty;
         var estateName = GetString(root, "estatename");
         if (string.IsNullOrWhiteSpace(estateName))
             estateName = Path.GetFileName(folder);
 
-        var info = new SaveGameInfo
+        return new SaveGameInfo
         {
             FilePath = persistGamePath,
             FolderPath = folder,
             FolderName = Path.GetFileName(folder),
-            EstateName = estateName!,
+            EstateName = estateName ?? string.Empty,
             GameMode = GetString(root, "game_mode") ?? "base",
             GameTime = GetString(root, "date_time"),
             InRaid = GetBool(root, "inraid") ?? false,
@@ -79,9 +90,8 @@ public static class SaveGameService
             Mods = ReadMods(doc),
             Dlcs = ReadDlcs(doc),
             PersistentModCount = CountPersistentMods(root),
-            LastWriteTime = file.LastWriteTime,
+            LastWriteTime = lastWriteTime,
         };
-        return info;
     }
 
     public static List<SaveModEntry> ReadMods(DsonDocument doc)
@@ -142,7 +152,7 @@ public static class SaveGameService
     public static long WriteMods(string persistGamePath, IReadOnlyList<SaveModEntry> mods)
     {
         var doc = DsonDocument.Load(persistGamePath);
-        var before = Load(persistGamePath);
+        var before = FromDocument(doc, persistGamePath, File.GetLastWriteTime(persistGamePath));
 
         var root = doc.Root;
         var applied = root.Child("applied_ugcs_1_0");

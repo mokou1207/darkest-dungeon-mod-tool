@@ -24,6 +24,10 @@ public sealed class ModInfo
 
     public string? PreviewImagePath { get; init; }
 
+    public IReadOnlyList<string> Tags { get; init; } = Array.Empty<string>();
+
+    public string? Description { get; init; }
+
     public string FolderName => Path.GetFileName(FolderPath);
 
     public bool IsSteam => Source == ModSource.Steam;
@@ -32,7 +36,11 @@ public sealed class ModInfo
 
     public string? WorkshopId => IsSteam ? Identifier : null;
 
-    public string Subline => IsSteam ? $"创意工坊 ID：{Identifier}" : $"文件夹：{FolderName}";
+    public string TagsSummary => Tags.Count == 0 ? string.Empty : string.Join(" / ", Tags.Take(4));
+
+    public string Subline => IsSteam
+        ? (Tags.Count > 0 ? $"ID：{Identifier} · {TagsSummary}" : $"创意工坊 ID：{Identifier}")
+        : (Tags.Count > 0 ? $"本地：{FolderName} · {TagsSummary}" : $"文件夹：{FolderName}");
 
     public override string ToString() => Title;
 }
