@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net8.0-windows</TargetFramework>
@@ -9,9 +9,9 @@
     <AssemblyName>DarkestDungeonModTool</AssemblyName>
     <RootNamespace>DarkestDungeonModTool.App</RootNamespace>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
-    <Version>2.1.4</Version>
-    <FileVersion>2.1.4.0</FileVersion>
-    <AssemblyVersion>2.1.4.0</AssemblyVersion>
+    <Version>2.2.0</Version>
+    <FileVersion>2.2.0.0</FileVersion>
+    <AssemblyVersion>2.2.0.0</AssemblyVersion>
     <Product>Darkest Dungeon Mod Tool</Product>
     <Company>DarkestDungeonModTool</Company>
     <Description>暗黑地牢 Mod 管理器（v2 重构版）</Description>
