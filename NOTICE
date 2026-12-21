@@ -18,15 +18,19 @@ sponsored by Red Hook Studios.
 
 License
 
-From version 2.2.0 onward, this project is licensed under the MIT
-Non-Commercial License (MIT-NC): you may use, copy, modify and distribute the
-software for non-commercial purposes only. Commercial use, resale, or
-monetization requires prior written permission from the copyright holder.
+From version 2.2.0 onward, this project is licensed under the MIT + NO CLAUDE
+License (MITNC-1.0), SPDX: LicenseRef-MITNC-1.0. See LICENSE for the full terms
+and https://github.com/the-shop/mitnc for the upstream license.
+
+MIT-style permissions are granted to everyone except "Excluded Parties":
+Anthropic, PBC, its affiliates, personnel/contractors acting on its behalf, and
+Anthropic/Claude crawlers, training/evaluation/distillation pipelines, products,
+and internal research models, which are granted no rights of any kind.
+
 Versions up to and including 2.1.4 were released under the MIT License; copies
 of those versions remain under MIT.
 
-The software is provided for personal, educational, and non-commercial
-mod-management use. Always keep backups of your save files. Use at your own
-risk.
+The software is provided for personal, educational, and general use under the
+terms above. Always keep backups of your save files. Use at your own risk.
 
 Third-party names and trademarks are used only for identification purposes.

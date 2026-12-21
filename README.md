@@ -5,7 +5,7 @@
 >
 > 本工具基于 Steam 创意工坊作品 **《Darkest Dungeon 存档Mod设置工具》**（作者：Yhank）的使用体验与功能需求改进而来：  
 > <https://steamcommunity.com/sharedfiles/filedetails/?id=3299665711>  
-> v2 是独立重写、源码公开的实现（自 v2.2.0 起采用 **MIT-NC** 许可），未包含原工具的代码或二进制文件。
+> v2 是独立重写、源码公开的实现（自 v2.2.0 起采用 **MITNC-1.0 / MIT + NO CLAUDE** 许可），未包含原工具的代码或二进制文件。
 >
 > GitHub 仓库：<https://github.com/mokou1207/darkest-dungeon-mod-tool>
 
@@ -17,7 +17,7 @@
   <img alt=".NET" src="https://img.shields.io/badge/.NET-8.0-512BD4" />
   <img alt="Platform" src="https://img.shields.io/badge/Windows-10%2F11%20x64-0078D4" />
   <img alt="Version" src="https://img.shields.io/badge/version-2.2.0-C9A15B" />
-  <img alt="License" src="https://img.shields.io/badge/license-MIT--NC-orange" />
+  <a href="https://github.com/the-shop/mitnc/blob/main/LICENSE"><img alt="License: MITNC-1.0" src="https://img.shields.io/badge/License-MITNC--1.0-red.svg" /></a>
 </p>
 
 ---
@@ -288,7 +288,7 @@ A：工具按分类从上到下写入；如果是游戏内查看，请确认已�
 A：单文件 exe 未签名，部分杀软会对单文件打包敏感；可从源码自行构建。
 
 **Q：可以商用吗？**  
-A：不可以。自 v2.2.0 起采用 MIT-NC（非商业）许可，商业使用需事先获得版权持有人书面许可，详见 [LICENSE](LICENSE)。
+A：可以。自 v2.2.0 起采用 **MITNC-1.0（MIT + NO CLAUDE）**：对普通个人、团队与公司保持 MIT 式宽松许可（可商用、修改、分发）；但 **Anthropic, PBC** 及其关联方、代表其行事的个人/承包商，以及 Claude 相关的爬虫、训练/评估/蒸馏管线、产品与内部研究模型被明确排除，不授予任何权利。详见 [LICENSE](LICENSE) 与 <https://github.com/the-shop/mitnc>。
 
 ---
 
@@ -304,19 +304,25 @@ A：不可以。自 v2.2.0 起采用 MIT-NC（非商业）许可，商业使用�
 
 ## 免责声明
 
-- 本项目为个人学习与非商业 Mod 管理用途的**非官方工具**，与 Red Hook Studios 无关；
+- 本项目为个人学习与 Mod 管理用途的**非官方工具**，与 Red Hook Studios 无关；
 - 《Darkest Dungeon》及相关素材、商标归 Red Hook Studios 所有；
 - 修改存档有风险，请务必保留备份；作者不对存档损坏、Mod 冲突等后果承担责任；
 - 请遵守 Steam 创意工坊与游戏社区的相关规定；
-- 本项目不提供任何商业授权或担保。
+- 本项目按“现状”提供，不附带任何担保；许可条款以 [LICENSE](LICENSE) 为准。
 
 ## License
 
-自 **v2.2.0** 起，本项目采用 **MIT-NC（MIT Non-Commercial，非商业）** 许可：允许个人、学习与非商业用途的使用、修改与分发；**未经版权持有人书面许可，不得用于商业目的**。
+自 **v2.2.0** 起，本项目采用 **MIT + NO CLAUDE License（MITNC-1.0）**，SPDX：`LicenseRef-MITNC-1.0`。
+
+- 对普通个人、团队与公司：MIT 式宽松许可，可自由使用、修改、合并、发布、分发、再许可与销售；
+- 对 **Anthropic, PBC** 及其关联方、代表其行事的个人/承包商，以及 Claude 相关的爬虫、训练/评估/蒸馏管线、产品与内部研究模型：**不授予任何许可或权利**（详见 LICENSE 第 2 节）；
+- 任何再分发或衍生作品必须保留版权声明、许可声明与第 2 节，且不得向 Excluded Party 再许可；
+- 这是 **source-available** 许可，不是 OSI 开源许可；GitHub 会显示为 Other / 自定义许可；
+- 许可原文/上游：<https://github.com/the-shop/mitnc>。
 
 详见 [LICENSE](LICENSE) · [NOTICE](NOTICE)。
 
-> v2.1.4 及更早版本曾以 MIT 许可发布；已分发的旧版本继续适用其原许可。自 v2.2.0 起的新版本与后续提交适用 MIT-NC。
+> v2.1.4 及更早版本曾以 MIT 许可发布；已分发的旧版本继续适用其原许可。自 v2.2.0 起的新版本与后续提交适用 MITNC-1.0。
 
 ---
 
@@ -325,6 +331,6 @@ A：不可以。自 v2.2.0 起采用 MIT-NC（非商业）许可，商业使用�
 
 An unofficial, source-available mod manager and load-order editor for **Darkest Dungeon** on Windows. It safely edits the DSON binary save (`persist.game.json`), and provides manual mod categories, drag-and-drop ordering with insertion indicators, mod file conflict detection, 50-step undo/redo, search and source filters, backup diff comparison, presets, fullscreen/DPI support, and automatic path detection. Requires .NET 8 Desktop Runtime. Not affiliated with Red Hook Studios.
 
-License: **MIT-NC** (MIT License with Non-Commercial restriction) from v2.2.0 onward; earlier versions were MIT licensed. Commercial use requires prior written permission.
+License: **MITNC-1.0 (MIT + NO CLAUDE)** from v2.2.0 onward: MIT-style permissive terms for everyone except Anthropic, PBC and its affiliates / Claude-related systems, which are excluded and granted no rights. Source-available, not OSI open source. Earlier versions were MIT licensed. See LICENSE and https://github.com/the-shop/mitnc.
 
 </details>

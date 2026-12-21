@@ -14,7 +14,7 @@ public partial class AboutWindow : Window
     {
         InitializeComponent();
         Title = $"关于 {AppMetadata.Title}";
-        VersionText.Text = $"版本 v{AppMetadata.Version}　·　重构版　·　MIT-NC";
+        VersionText.Text = $"版本 v{AppMetadata.Version}　·　重构版　·　MITNC-1.0";
         EnglishText.Text = AppMetadata.EnglishTitle;
         OriginalNoteText.Text = AppMetadata.OriginalNote;
         FeaturesText.Text = """
